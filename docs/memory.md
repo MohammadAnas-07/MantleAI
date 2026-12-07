@@ -10,9 +10,7 @@ Working memory for any AI tool and for the developer. Read it before every task.
 
 ## Current status
 
-**Status (2026-11-25).** `docs/readme-polish` (not pushed): README has "What it does" and a
-five-line "Before you run it"; the rest moved to `docs/known-issues.md`; the landing page uses
-the same notes and drops "Version 0.1". Real screenshots are in `landing/public/screenshots/`.
+**Status (2026-12-07).** `docs/readme` (not pushed): README rewritten as a 10-minute quick start\n(Windows and macOS/Linux commands, env table, troubleshooting); detail stays in `docs/`. Earlier: the\nlanding page uses the same notes and drops "Version 0.1". Real screenshots are in `landing/public/screenshots/`.
 Landing page live at <https://mohammadanas-07.github.io/MantleAI/> (`pages.yml`).
 
 **Audit 2026-11-20** (A-001..A-022, report outside the repo).
