@@ -10,6 +10,8 @@ Working memory for any AI tool and for the developer. Read it before every task.
 
 ## Current status
 
+**Status (2026-12-10).** `fix/frontend-scan-findings` (not pushed): scan findings checked; placeholder test key, app title/favicon/description/referrer meta, `public/robots.txt` (Disallow all), and nosniff/Referrer/Permissions/X-Frame-Options headers on Vite dev and preview.
+
 **Status (2026-12-07).** `docs/readme` (not pushed): README rewritten as a 10-minute quick start\n(Windows and macOS/Linux commands, env table, troubleshooting); detail stays in `docs/`. Earlier: the\nlanding page uses the same notes and drops "Version 0.1". Real screenshots are in `landing/public/screenshots/`.
 Landing page live at <https://mohammadanas-07.github.io/MantleAI/> (`pages.yml`).
 
