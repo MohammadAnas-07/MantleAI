@@ -70,7 +70,7 @@ function storedText(storage: Storage): string {
 
 describe("provider key form", () => {
   it("clears the key after submit and never stores it", async () => {
-    const KEY = "sk-test-not-a-real-key-12345678";
+    const KEY = "placeholder-provider-key-for-tests";
     let sent: unknown = null;
     server.use(
       http.get(`${API}/api/v1/credentials`, () => HttpResponse.json([])),
@@ -113,7 +113,7 @@ describe("provider key form", () => {
     );
     const { user } = renderWithClient(<KeysSection />);
     const input = await screen.findByLabelText("API key");
-    await user.type(input, "sk-test-bad-key-000000");
+    await user.type(input, "placeholder-rejected-key");
     await user.click(screen.getByRole("button", { name: "Save key" }));
     expect(await screen.findByText("Invalid request.")).toBeInTheDocument();
     expect(input).toHaveValue("");
