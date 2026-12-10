@@ -7,6 +7,16 @@ import { injectCsp } from "./src/lib/csp";
 
 const DEFAULT_API = "http://127.0.0.1:8000"; // same default as src/lib/api/client.ts
 
+// Sent by `npm run dev` and `npm run preview`. No CSP header here: dev needs inline scripts and a
+// websocket for hot reload, and the build gets its CSP as a meta tag. A meta tag can't set
+// frame-ancestors, so X-Frame-Options covers framing. No HSTS: the app runs on plain http.
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "X-Frame-Options": "DENY",
+};
+
 /** Adds the Content-Security-Policy to the built index.html (not to the dev server). */
 function contentSecurityPolicy(apiBaseUrl: string): Plugin {
   return {
@@ -25,9 +35,10 @@ export default defineConfig(({ mode }) => {
       host: "127.0.0.1",
       port: 5173,
       strictPort: true,
+      headers: SECURITY_HEADERS,
     },
     // Same origin as the dev server, which the backend's CORS allows; stop `npm run dev` first.
-    preview: { host: "127.0.0.1", port: 5173, strictPort: true },
+    preview: { host: "127.0.0.1", port: 5173, strictPort: true, headers: SECURITY_HEADERS },
     test: {
       environment: "jsdom",
       setupFiles: ["./src/test/setup.ts"],
