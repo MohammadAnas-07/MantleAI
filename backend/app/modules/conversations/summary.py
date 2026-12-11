@@ -77,18 +77,12 @@ def summarizable(messages: Sequence[Message], keep_recent_turns: int) -> list[Me
 
 
 # The summary prompt's own data tags, and the ones the summary is later pasted into.
-_SUMMARY_TAGS = ("previous_summary", "new_messages", "conversation_summary", "pinned_items",
-                 "retrieved_context", "source")  # fmt: skip
-
-
 def format_for_summary(messages: Sequence[Message]) -> str:
     lines = []
     for m in messages:
         chat = to_chat_messages(to_history(m), supports_tools=False)[0]
         # Messages are data: user text can be pasted from anywhere, replies are model output.
-        lines.append(
-            f"[#{m.sequence} {m.role.value}] {defang(str(chat['content']), _SUMMARY_TAGS)}"
-        )
+        lines.append(f"[#{m.sequence} {m.role.value}] {defang(str(chat['content']))}")
     return "\n\n".join(lines)
 
 
@@ -124,7 +118,7 @@ async def build_summary(
     if not new_messages:
         return None
     prompt = load_prompt(SUMMARY_PROMPT).format(
-        previous_summary=defang(previous.summary, _SUMMARY_TAGS) if previous else "(none yet)",
+        previous_summary=defang(previous.summary) if previous else "(none yet)",
         new_messages=format_for_summary(new_messages),
         max_words=int(settings.summary_max_output_tokens * 0.6),
     )

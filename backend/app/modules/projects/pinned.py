@@ -33,10 +33,8 @@ _PRIORITY_RANK = {
     "task": {"high": 0, "medium": 1, "low": 2, None: 3},
 }
 
+
 # Our own data tags; app.core.prompt_data also covers chat-template boundaries.
-_TAGS = ("pinned_items", "conversation_summary", "retrieved_context", "source", "project_memory")
-
-
 class MemoryRow(Protocol):
     """The attributes pinning reads from a memory item."""
 
@@ -76,7 +74,7 @@ class PinnedSelection:
 def neutralize(text: str) -> str:
     """Defang delimiters and chat-template markers with the shared helper; ordinary `<` and
     `>` stay as they are."""
-    return defang(text, _TAGS)
+    return defang(text)
 
 
 def _one_line(text: str) -> str:

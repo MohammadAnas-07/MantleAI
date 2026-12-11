@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.errors import AppError, NotFound
+from app.core.prompt_data import retrieved_text
 from app.core.repositories import UserRepository
 from app.modules.llm.service import ChatMessages, Gateway, LLMError, ModelInfo, UsageLinks
 from app.modules.projects.service import MemoryRef, get_project, memory_refs
@@ -35,7 +36,6 @@ from app.modules.rag.service import retrieve_for_context
 from app.modules.workflow.context import (
     AgentInputs,
     check_fits,
-    code_text,
     load_memory,
     messages,
     output_reserve,
@@ -125,7 +125,7 @@ def _base_sections(inputs: AgentInputs) -> list[str]:
                 inputs.memory_text]  # fmt: skip
     if inputs.requirement:
         sections.append(requirement_text(inputs.requirement))
-    sections.append(code_text(inputs.code))
+    sections.append(retrieved_text(inputs.code))
     return sections
 
 

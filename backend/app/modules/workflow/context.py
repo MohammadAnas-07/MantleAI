@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.prompt_data import defang, defang_attr
+from app.core.prompt_data import defang
 from app.modules.llm.service import (
     ChatMessages,
     ContextTooLong,
@@ -32,21 +32,6 @@ from app.modules.projects.service import MemoryRef, ProjectInfo, pinned_block, p
 from app.modules.rag.service import RetrievedBlock
 from app.modules.workflow.outputs import Plan
 from app.modules.workflow.state import StageView
-
-TAGS = (
-    "project", "stage", "project_memory", "pinned_items", "requirement", "plan",
-    "retrieved_context", "source",
-)  # fmt: skip
-
-
-def attr(value: str) -> str:
-    """A path, symbol or language for a quoted attribute: defanged and quote-escaped."""
-    return defang_attr(value, TAGS)
-
-
-def safe(text: str) -> str:
-    """Defang our tags and chat-template markers inside untrusted text."""
-    return defang(text, TAGS)
 
 
 def output_reserve(model: ModelInfo) -> int:
@@ -83,7 +68,7 @@ def project_text(project: ProjectInfo, memory: list[MemoryRef]) -> str:
     if project.description:
         lines.append(f"description: {project.description.strip()[:500]}")
     lines.append(f"memory: {summary}")
-    return "<project>\n" + safe("\n".join(lines)) + "\n</project>"
+    return "<project>\n" + defang("\n".join(lines)) + "\n</project>"
 
 
 def stage_text(stage: StageView) -> str:
@@ -98,12 +83,12 @@ def stage_text(stage: StageView) -> str:
         lines.append("expected in memory:")
         for rule, have in stage.artifacts:
             lines.append(f"- {rule.text} (have {have})")
-    return "<stage>\n" + safe("\n".join(lines)) + "\n</stage>"
+    return "<stage>\n" + defang("\n".join(lines)) + "\n</stage>"
 
 
 def requirement_text(text: str) -> str:
     """The requirement the Planner works on."""
-    return "<requirement>\n" + safe(text.strip()) + "\n</requirement>"
+    return "<requirement>\n" + defang(text.strip()) + "\n</requirement>"
 
 
 def plan_text(plan: Plan) -> str:
@@ -116,22 +101,7 @@ def plan_text(plan: Plan) -> str:
         "risks": data["risks"],
         "open_questions": data["open_questions"],
     }
-    return "<plan>\n" + safe(json.dumps(numbered, indent=1, ensure_ascii=False)) + "\n</plan>"
-
-
-def code_text(blocks: list[RetrievedBlock]) -> str:
-    """Retrieved code blocks as `<source>` data, or nothing."""
-    if not blocks:
-        return ""
-    parts = []
-    for b in blocks:
-        attrs = f'path="{attr(b.path)}" lines="{b.start_line}-{b.end_line}"'
-        if b.symbol:
-            attrs += f' symbol="{attr(b.symbol)}"'
-        if b.language:
-            attrs += f' language="{attr(b.language)}"'
-        parts.append(f"<source {attrs}>\n{safe(b.text)}\n</source>")
-    return "<retrieved_context>\n" + "\n".join(parts) + "\n</retrieved_context>"
+    return "<plan>\n" + defang(json.dumps(numbered, indent=1, ensure_ascii=False)) + "\n</plan>"
 
 
 def messages(system_text: str, sections: list[str]) -> ChatMessages:
@@ -163,7 +133,7 @@ async def load_memory(
     )  # fmt: skip
     block = pinned_block(selection.items)
     lines = block.splitlines()[1:-1] if block else []
-    text = "\n".join(safe(line) for line in lines) or "(no memory items)"
+    text = "\n".join(defang(line) for line in lines) or "(no memory items)"
     inputs.memory_text = "<project_memory>\n" + text + "\n</project_memory>"
     inputs.memory_dropped = len(selection.dropped)
 
