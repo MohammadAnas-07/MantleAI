@@ -54,6 +54,9 @@ valid but no credit; no Anthropic or Voyage key. Demo target 2026-12-17. Updated
   scores the app's `rag.search` (recall@1/5/10, MRR, p50 times, report file); 25 draft questions
   in `docs/eval-questions-fixitbro.yaml`; method in `docs/evaluation.md`. Real run pending on
   the finished index; no result recorded yet.
+- `docs/eval-paraphrased-questions` (2026-12-11): 15 paraphrased questions (p01-p15) in
+  `docs/eval-questions-fixitbro-paraphrased.yaml`, same expected files as 15 of the originals;
+  run the script once per file and compare recall. No run made, no result recorded yet.
 
 ## Next
 
