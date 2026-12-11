@@ -30,3 +30,8 @@ coverage/
 .coverage
 .coverage.*
 htmlcov/
+
+# Local AI-tool files (not tracked)
+CLAUDE.md
+CLAUDE.local.md
+.claude/settings.local.json

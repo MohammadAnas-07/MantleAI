@@ -1,7 +1,7 @@
 # Roadmap
 
 Work happens in this order, one branch per item. Branch names follow the Git conventions in
-`CLAUDE.md`. Items are grouped by phase; goals, demos, dates and exit criteria are in
+`docs/rules.md`. Items are grouped by phase; goals, demos, dates and exit criteria are in
 [`docs/phases.md`](phases.md). Phases 1–5 make up v0.1 (see `docs/mvp-scope.md`).
 
 ## [Phase 1: Switch models without losing context](phases.md#phase-1-switch-models-without-losing-context)

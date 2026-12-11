@@ -194,7 +194,7 @@ export const NUMBERS = {
   ],
 };
 
-// README.md, docs/mvp-scope.md, docs/architecture.md (LiteLLM), docs/security.md, CLAUDE.md.
+// README.md, docs/mvp-scope.md, docs/architecture.md (LiteLLM), docs/security.md.
 export const FAQ = [
   {
     q: "Is Mantle an LLM?",
@@ -218,7 +218,7 @@ export const FAQ = [
   },
   {
     q: "How can I contribute?",
-    a: "Read CLAUDE.md and docs/rules.md first. Work on one roadmap item per branch, named type/short-topic, and open a pull request. Tests need no API keys and no network.",
+    a: "Read docs/rules.md first. Work on one roadmap item per branch, named type/short-topic, and open a pull request. Tests need no API keys and no network.",
   },
 ];
 
