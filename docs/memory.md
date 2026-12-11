@@ -50,6 +50,10 @@ valid but no credit; no Anthropic or Voyage key. Demo target 2026-12-17. Updated
 ## In progress
 
 - Click eval (25 questions): run 1 stopped at 926/1,429 segments (Gemini daily limit); resume.
+- `feat/retrieval-eval` (2026-12-11): `scripts/eval_retrieval.py --project <id> --questions ...`
+  scores the app's `rag.search` (recall@1/5/10, MRR, p50 times, report file); 25 draft questions
+  in `docs/eval-questions-fixitbro.yaml`; method in `docs/evaluation.md`. Real run pending on
+  the finished index; no result recorded yet.
 
 ## Next
 
