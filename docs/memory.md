@@ -61,7 +61,6 @@ responses, `POST /memory/{id}/approve|reject`.
 ## Known cleanup
 
 - `list_gap_runs`/`runs.list_runs` repeat a query; `memory_trimmed` has two shapes (not audited).
-- `test_agent_runs.py::test_step_timeout` (0.01 s timeout) failed once in a full run; flaky.
 
 ## Cleanup not done
 
@@ -72,7 +71,6 @@ Branch `refactor/untangle-codebase` did F1–F6 only: cost and token estimates, 
 - No `SPLIT_VERSION`: a chunker change leaves stale segments until a re-index, and adding one would re-embed every index (quota). Add it when the cost is acceptable.
 - F12–F14: memory vocabulary in `projects`, workflow schema validators, a conversations lock enum.
 - Frontend: hand-built query keys, types that copy `schema.ts`, two provider error-text tables, a swallowed clipboard rejection in `CodeBlock`.
-- `test_agent_runs.py::test_step_timeout` still fails in full runs under load (0.01 s timeout; `PendingRollbackError` from the shared test session); it passes alone. Not a product bug, not fixed.
 
 ## Decisions
 
