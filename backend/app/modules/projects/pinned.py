@@ -95,11 +95,16 @@ def render(row: MemoryRow) -> str:
     return prefix + text
 
 
+def pinned_lines(items: Sequence[PinnedItem]) -> str:
+    """One rendered, defanged line per item, for a caller that wraps them in its own tag."""
+    return "\n".join(i.line for i in items)
+
+
 def pinned_block(items: Sequence[PinnedItem]) -> str:
     """The section as it goes into the system prompt; empty when nothing is pinned."""
     if not items:
         return ""
-    return _OPEN + "\n" + "\n".join(i.line for i in items) + "\n" + _CLOSE
+    return _OPEN + "\n" + pinned_lines(items) + "\n" + _CLOSE
 
 
 def _sort_key(row: MemoryRow) -> tuple[Any, ...]:

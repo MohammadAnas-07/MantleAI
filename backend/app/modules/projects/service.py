@@ -23,6 +23,7 @@ from app.modules.projects.pinned import (
     PinnedItem,
     PinnedSelection,
     pinned_block,
+    pinned_lines,
     select_pinned,
 )
 from app.modules.projects.repository import MemoryItemRepository, ProjectRepository
@@ -43,6 +44,7 @@ __all__ = [
     "list_projects",
     "memory_refs",
     "pinned_block",
+    "pinned_lines",
     "pinned_selection",
     "set_root_path",
     "update_project",

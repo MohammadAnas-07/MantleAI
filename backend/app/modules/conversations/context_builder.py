@@ -202,11 +202,6 @@ def system_text(project: ProjectInfo) -> str:
     )
 
 
-def pinned_text(items: list[PinnedItem]) -> str:
-    # Rendered and defanged by the projects module (projects/pinned.py).
-    return pinned_block(items)
-
-
 def summary_text(summary: SummaryInput | None) -> str:
     if summary is None:
         return ""
@@ -385,7 +380,7 @@ class ContextBuilder:
         def system_message() -> str:
             blocks = [
                 base,
-                pinned_text(inputs.pinned[:pinned_kept]),
+                pinned_block(inputs.pinned[:pinned_kept]),
                 profile_text(inputs.profile, profile_fields),
                 summary_text(inputs.summary) if use_summary else "",
                 retrieved_text(retrieved),
@@ -493,7 +488,7 @@ class ContextBuilder:
         profile_fields: list[str],
     ) -> list[SectionReport]:
         tokens = self._tokens
-        pinned = pinned_text(inputs.pinned[:pinned_kept])
+        pinned = pinned_block(inputs.pinned[:pinned_kept])
         summary = summary_text(inputs.summary) if use_summary else ""
         retrieved_section = retrieved_text(retrieved)
         profile = profile_text(inputs.profile, profile_fields)

@@ -27,7 +27,7 @@ from app.modules.llm.service import (
     add_suggestions,
     count_tokens,
 )
-from app.modules.projects.service import MemoryRef, ProjectInfo, pinned_block, pinned_selection
+from app.modules.projects.service import MemoryRef, ProjectInfo, pinned_lines, pinned_selection
 from app.modules.rag.service import RetrievedBlock
 from app.modules.workflow.outputs import Plan
 from app.modules.workflow.state import StageView
@@ -128,9 +128,7 @@ async def load_memory(
         session, user_id, project_id,
         max_tokens=int(input_budget(model) * settings.agent_memory_max_share), count=count,
     )  # fmt: skip
-    block = pinned_block(selection.items)
-    lines = block.splitlines()[1:-1] if block else []
-    text = "\n".join(defang(line) for line in lines) or "(no memory items)"
+    text = pinned_lines(selection.items) or "(no memory items)"
     inputs.memory_text = "<project_memory>\n" + text + "\n</project_memory>"
     inputs.memory_dropped = len(selection.dropped)
 
