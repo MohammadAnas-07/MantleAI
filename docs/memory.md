@@ -63,6 +63,17 @@ responses, `POST /memory/{id}/approve|reject`.
 - `list_gap_runs`/`runs.list_runs` repeat a query; `memory_trimmed` has two shapes (not audited).
 - `test_agent_runs.py::test_step_timeout` (0.01 s timeout) failed once in a full run; flaky.
 
+## Cleanup not done
+
+Branch `refactor/untangle-codebase` did F1–F6 only: cost and token estimates, the usable-model and key check, suggested models, one prompt tag list and source renderer, pinned lines, and the retrieval wrapper in `rag`. It also fixed two bugs: `</project_profile>` was not defanged in pinned memory, and `PATCH /models/{id}` and `PATCH /settings/models` did not check the embedding dimension. Left for later:
+
+- F7: one workflow run lifecycle (shared run start, one fail/finish path, one `list_runs(run_type)`, `trimmed_warning` everywhere, a typed `RunEstimate`).
+- F8, app side: `WalkLimits.from_settings`, and check `Plan.stopped` at estimate and start. Only the eval script part was done.
+- No `SPLIT_VERSION`: a chunker change leaves stale segments until a re-index, and adding one would re-embed every index (quota). Add it when the cost is acceptable.
+- F12–F14: memory vocabulary in `projects`, workflow schema validators, a conversations lock enum.
+- Frontend: hand-built query keys, types that copy `schema.ts`, two provider error-text tables, a swallowed clipboard rejection in `CodeBlock`.
+- `test_agent_runs.py::test_step_timeout` still fails in full runs under load (0.01 s timeout; `PendingRollbackError` from the shared test session); it passes alone. Not a product bug, not fixed.
+
 ## Decisions
 
 | Date | Decision | Reason | ADR |
