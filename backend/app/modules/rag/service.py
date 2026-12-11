@@ -5,6 +5,7 @@ rag may call llm (embeddings) and projects (the project and its folder); see ADR
 The only model calls are embeddings, made through the gateway with purpose "embedding".
 """
 
+import logging
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from app.core.config import settings
 from app.core.errors import AppError, NotFound
 from app.modules.llm.service import (
     Gateway,
+    LLMError,
     ModelUnavailable,
     UsageLinks,
     UsageTrigger,
@@ -48,6 +50,8 @@ from app.modules.rag.models import (
 from app.modules.rag.repository import ProjectProfileRepository
 from app.modules.rag.search import Block, Hit, SearchMode, hybrid_search, merge_adjacent
 from app.modules.rag.source import InvalidSourcePath, validate_source_path
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "CostLimitExceeded",
@@ -495,9 +499,48 @@ async def retrieve_for_context(
     """Code for a prompt, using `query` (the latest user message, or a requirement).
     `top_k` defaults to RETRIEVAL_TOP_K.
 
-    Not indexed: nothing, no warning. Needs re-index: nothing, with a warning. Provider errors
-    (LLMError) are raised; the caller decides that chat goes on without retrieved code.
+    Never raises, so retrieval can't fail a reply or a run. Not indexed: nothing, no warning.
+    Needs re-index: nothing, with a warning. Any failure: nothing, with a `retrieval_failed`
+    warning; the usage row of a failed query embedding is kept.
     """
+    llm_error: LLMError | None = None
+    try:
+        async with session.begin_nested():  # a database error here must not break the caller
+            try:
+                return await _retrieve(
+                    session, gateway, user_id, project_id, query, links, top_k=top_k
+                )
+            except LLMError as exc:
+                llm_error = exc  # leave the savepoint normally, so the usage row stays
+    except Exception as exc:
+        logger.warning("retrieval failed project=%s type=%s", project_id, type(exc).__name__)
+        return RetrievalOutcome(
+            [],
+            {
+                "code": "retrieval_failed",
+                "message": "Project code was not used: retrieval failed.",
+                "details": {},
+            },
+        )
+    assert llm_error is not None
+    logger.warning("retrieval skipped project=%s code=%s", project_id, llm_error.code)
+    return RetrievalOutcome([], {
+        "code": "retrieval_failed",
+        "message": f"Project code was not used: the embedding call failed ({llm_error.code}).",
+        "details": {"error_code": llm_error.code},
+    })  # fmt: skip
+
+
+async def _retrieve(
+    session: AsyncSession,
+    gateway: Gateway,
+    user_id: uuid.UUID,
+    project_id: uuid.UUID,
+    query: str,
+    links: UsageLinks,
+    *,
+    top_k: int | None,
+) -> RetrievalOutcome:
     status = await index_status(session, user_id, project_id)
     if not status.indexed:
         return RetrievalOutcome([])

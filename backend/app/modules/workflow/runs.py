@@ -33,7 +33,6 @@ from app.core.repositories import UserRepository
 from app.modules.llm.service import (
     ChatMessages,
     Gateway,
-    LLMError,
     ModelInfo,
     UsageLinks,
     chat_model_with_key,
@@ -299,21 +298,10 @@ async def _code_context(
     if not run.input.get("use_code_context") or not inputs.requirement:
         return
     links = UsageLinks(project_id=run.project_id, agent_run_id=run.id)
-    try:
-        async with session.begin_nested():
-            try:
-                outcome = await retrieve_for_context(
-                    session, gateway, run.user_id, run.project_id, inputs.requirement, links,
-                    top_k=settings.agent_code_context_max_blocks,
-                )  # fmt: skip
-            except LLMError as exc:
-                run.warnings = [*run.warnings, {"code": "code_context_failed",
-                                                "error_code": exc.code}]  # fmt: skip
-                return
-    except Exception as exc:
-        logger.warning("code context failed run=%s type=%s", run.id, type(exc).__name__)
-        run.warnings = [*run.warnings, {"code": "code_context_failed"}]
-        return
+    outcome = await retrieve_for_context(
+        session, gateway, run.user_id, run.project_id, inputs.requirement, links,
+        top_k=settings.agent_code_context_max_blocks,
+    )  # fmt: skip
     inputs.code = outcome.blocks[: settings.agent_code_context_max_blocks]
     if outcome.warning:
         run.warnings = [*run.warnings, outcome.warning]

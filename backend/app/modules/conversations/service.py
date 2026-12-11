@@ -356,38 +356,14 @@ async def retrieve_code(
 ) -> tuple[list[RetrievedBlock], dict[str, Any] | None]:
     """Project code for this message, and a warning when it could not be used.
 
-    Retrieval must never fail the message: a provider error (rate limit, bad key, provider
-    down) or any other failure means no retrieved code plus a warning. The query embedding is
-    logged with purpose "embedding" (its usage row is kept even when it fails).
+    The query embedding is logged with purpose "embedding"; a failure only adds a warning.
     """
     if not conversation.code_context_enabled:
         return [], None
     links = UsageLinks(project_id=conversation.project_id, conversation_id=conversation.id)
-    llm_error: LLMError | None = None
-    try:
-        async with session.begin_nested():  # a database error here must not break the reply
-            try:
-                outcome = await retrieve_for_context(
-                    session, gateway, user_id, conversation.project_id, query, links
-                )
-            except LLMError as exc:
-                llm_error = exc  # leave the savepoint normally, so the usage row stays
-    except Exception as exc:
-        logger.warning(
-            "retrieval failed conversation=%s type=%s", conversation.id, type(exc).__name__
-        )
-        return [], {
-            "code": "retrieval_failed",
-            "message": "Project code was not used: retrieval failed.",
-            "details": {},
-        }
-    if llm_error is not None:
-        logger.warning("retrieval skipped conversation=%s code=%s", conversation.id, llm_error.code)
-        return [], {
-            "code": "retrieval_failed",
-            "message": f"Project code was not used: the embedding call failed ({llm_error.code}).",
-            "details": {"error_code": llm_error.code},
-        }
+    outcome = await retrieve_for_context(
+        session, gateway, user_id, conversation.project_id, query, links
+    )
     return outcome.blocks, outcome.warning
 
 

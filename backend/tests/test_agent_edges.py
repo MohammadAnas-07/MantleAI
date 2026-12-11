@@ -9,6 +9,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import app.modules.rag.service as rag_service
 from app.core.config import settings
 from app.core.errors import AppError
 from app.modules.llm.service import AuthFailed
@@ -48,8 +49,11 @@ async def start_plan(client: httpx.AsyncClient, world: AgentWorld, **extra: Any)
 @pytest.mark.parametrize(
     ("outcome", "expected"),
     [
-        (AuthFailed("bad key"), {"code": "code_context_failed", "error_code": "auth_failed"}),
-        (RuntimeError("database down"), {"code": "code_context_failed"}),
+        (AuthFailed("bad key"),
+         {"code": "retrieval_failed", "details": {"error_code": "auth_failed"},
+          "message": "Project code was not used: the embedding call failed (auth_failed)."}),
+        (RuntimeError("database down"), {"code": "retrieval_failed", "details": {},
+         "message": "Project code was not used: retrieval failed."}),
         (RetrievalOutcome([], {"code": "needs_reindex", "message": "m", "details": {}}),
          {"code": "needs_reindex", "message": "m", "details": {}}),
     ],
@@ -63,7 +67,7 @@ async def test_code_context_problems_only_warn(
             raise outcome
         return outcome
 
-    monkeypatch.setattr(runs, "retrieve_for_context", retrieve)
+    monkeypatch.setattr(rag_service, "_retrieve", retrieve)
     body = await start_plan(client, world, use_code_context=True)
     assert body["status"] == "waiting_for_approval"
     assert body["warnings"] == [expected]
