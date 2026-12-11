@@ -15,6 +15,7 @@ from app.core.errors import AppError, NotFound
 from app.modules.llm.service import (
     ModelInfo,
     NoCredential,
+    cost_usd,
     get_chat_model,
     providers_with_keys,
     suggest_models,
@@ -22,7 +23,6 @@ from app.modules.llm.service import (
 from app.modules.workflow.context import output_reserve
 from app.modules.workflow.models import ACTIVE_RUN_STATUSES, AgentRun, RunStatus, RunType
 
-_MTOK = Decimal(1_000_000)
 # Errors that come with "switch to one of these models" suggestions.
 _SUGGEST_FOR = {"context_too_long", "rate_limited", "quota_exhausted"}
 
@@ -50,13 +50,9 @@ def estimate(model: ModelInfo, prompt_tokens: list[int]) -> dict[str, Any]:
     reserve = output_reserve(model)
     input_tokens = sum(prompt_tokens)
     output_tokens = reserve * len(prompt_tokens)
-    cost: Decimal | None = None
-    if model.input_cost_per_mtok is not None and model.output_cost_per_mtok is not None:
-        cost = (
-            Decimal(input_tokens) * model.input_cost_per_mtok
-            + Decimal(output_tokens) * model.output_cost_per_mtok
-        ) / _MTOK
-        cost = cost.quantize(Decimal("0.000001"))
+    cost = cost_usd(
+        input_tokens, model.input_cost_per_mtok, output_tokens, model.output_cost_per_mtok
+    )
     return {
         "steps": len(prompt_tokens),
         "input_tokens": input_tokens,

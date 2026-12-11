@@ -26,6 +26,7 @@ from app.modules.llm.errors import (
 from app.modules.llm.gateway import ChatDelta, ChatDone, ChatEvent, Gateway, UsageLinks
 from app.modules.llm.key_status import KeyStatus, key_status, unreadable_providers
 from app.modules.llm.models import ModelConfig, ModelKind, UsagePurpose, UsageTrigger
+from app.modules.llm.pricing import cost_usd, estimate_tokens
 from app.modules.llm.repository import (
     ModelConfigRepository,
     ProviderCredentialRepository,
@@ -194,6 +195,8 @@ def count_tokens(gateway: Gateway, model: ModelInfo, messages: ChatMessages) -> 
 
 
 __all__ = [
+    "cost_usd",
+    "estimate_tokens",
     "AuthFailed",
     "Backend",
     "ChatDelta",

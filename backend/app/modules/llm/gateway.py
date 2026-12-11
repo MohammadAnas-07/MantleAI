@@ -38,6 +38,7 @@ from app.modules.llm.models import (
     UsageStatus,
     UsageTrigger,
 )
+from app.modules.llm.pricing import cost_usd
 from app.modules.llm.repository import (
     ModelConfigRepository,
     ProviderCredentialRepository,
@@ -45,8 +46,6 @@ from app.modules.llm.repository import (
 )
 
 logger = logging.getLogger(__name__)
-
-_MTOK = Decimal(1_000_000)
 
 
 @dataclass(frozen=True)
@@ -76,15 +75,6 @@ class ChatDone:
 
 
 ChatEvent = ChatDelta | ChatDone
-
-
-def _cost(model: ModelConfig, input_tokens: int, output_tokens: int) -> Decimal | None:
-    if model.input_cost_per_mtok is None or model.output_cost_per_mtok is None:
-        return None
-    return (
-        Decimal(input_tokens) * model.input_cost_per_mtok
-        + Decimal(output_tokens) * model.output_cost_per_mtok
-    ) / _MTOK
 
 
 class Gateway:
@@ -208,7 +198,12 @@ class Gateway:
             model_id=model.id,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
-            cost_usd=_cost(model, usage.input_tokens, usage.output_tokens),
+            cost_usd=cost_usd(
+                usage.input_tokens,
+                model.input_cost_per_mtok,
+                usage.output_tokens,
+                model.output_cost_per_mtok,
+            ),
             latency_ms=int((time.monotonic() - started) * 1000),
             usage_record_id=record_id,
         )
@@ -376,7 +371,12 @@ class Gateway:
             agent_run_id=links.agent_run_id,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
-            cost_usd=_cost(model, usage.input_tokens, usage.output_tokens),
+            cost_usd=cost_usd(
+                usage.input_tokens,
+                model.input_cost_per_mtok,
+                usage.output_tokens,
+                model.output_cost_per_mtok,
+            ),
             latency_ms=latency_ms,
             status=status,
             error_code=error_code,
