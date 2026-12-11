@@ -1,7 +1,7 @@
 # Engineering rules
 
 Every rule is one sentence that can be checked in a diff, a test run or a file. "Must" means
-a PR that breaks it is not done. Background: `CLAUDE.md`, `docs/architecture.md`, `docs/adr/`.
+a PR that breaks it is not done. Background: `docs/architecture.md`, `docs/adr/`.
 
 ## Code style and typing
 
