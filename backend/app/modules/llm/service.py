@@ -243,8 +243,6 @@ def count_tokens(gateway: Gateway, model: ModelInfo, messages: ChatMessages) -> 
 
 
 __all__ = [
-    "cost_usd",
-    "estimate_tokens",
     "AuthFailed",
     "Backend",
     "ChatDelta",
@@ -273,7 +271,9 @@ __all__ = [
     "add_suggestions",
     "chat_model_with_key",
     "configured_embedding_model",
+    "cost_usd",
     "count_tokens",
+    "estimate_tokens",
     "get_chat_model",
     "get_embedding_model",
     "get_embedding_model_by_id",
