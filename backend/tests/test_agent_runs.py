@@ -437,8 +437,8 @@ async def test_provider_error_fails_with_suggestions(
 async def test_step_timeout(
     client: httpx.AsyncClient, world: AgentWorld, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(settings, "agent_step_timeout_seconds", 0.01)
-    world.fake.delay = 0.05
+    monkeypatch.setattr(settings, "agent_step_timeout_seconds", 0.5)
+    world.fake.delay = 30
     world.script.say("planner", plan())
     body = await get(client, (await start(client, world)).json()["id"])
     assert body["status"] == "failed" and body["error"] == "step_timeout"
