@@ -14,14 +14,13 @@ from app.core.config import settings
 from app.core.errors import AppError, NotFound
 from app.modules.llm.service import (
     ModelInfo,
+    add_suggestions,
     cost_usd,
-    suggest_models,
 )
 from app.modules.workflow.context import output_reserve
 from app.modules.workflow.models import ACTIVE_RUN_STATUSES, AgentRun, RunStatus, RunType
 
 # Errors that come with "switch to one of these models" suggestions.
-_SUGGEST_FOR = {"context_too_long", "rate_limited", "quota_exhausted"}
 
 
 def now() -> datetime:
@@ -128,10 +127,9 @@ async def error_fields(
 ) -> dict[str, Any]:
     """The columns that say why a run failed. Rate limit and context errors carry suggested
     models (also added to `error.details`, for the response)."""
+    if model is not None:
+        await add_suggestions(session, user_id, model, error)
     details = dict(error.details)
-    if model is not None and error.code in _SUGGEST_FOR and "suggested_models" not in details:
-        details["suggested_models"] = await suggest_models(session, user_id, model, error.code)
-        error.details["suggested_models"] = details["suggested_models"]
     return {"error": error.code, "error_message": error.message, "error_details": details}
 
 

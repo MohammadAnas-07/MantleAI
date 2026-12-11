@@ -24,8 +24,8 @@ from app.modules.llm.service import (
     ContextTooLong,
     Gateway,
     ModelInfo,
+    add_suggestions,
     count_tokens,
-    suggest_models,
 )
 from app.modules.projects.service import MemoryRef, ProjectInfo, pinned_block, pinned_selection
 from app.modules.rag.service import RetrievedBlock
@@ -151,8 +151,6 @@ async def check_fits(
             "Pick a model with a bigger context window, or trim project memory.",
             details={"model": model.litellm_model, "tokens": tokens, "budget": budget},
         )
-        error.details["suggested_models"] = await suggest_models(
-            session, user_id, model, "context_too_long"
-        )
+        await add_suggestions(session, user_id, model, error)
         raise error
     return tokens

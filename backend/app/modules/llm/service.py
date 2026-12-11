@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.errors import AppError
 from app.modules.llm.backend import Backend, ChatMessages, EmbedInputType
 from app.modules.llm.catalog import seed_default_models, usable_as
 from app.modules.llm.crypto import MasterKeyError, key_hint, validate_master_key
@@ -148,6 +149,19 @@ async def providers_with_keys(session: AsyncSession, user_id: uuid.UUID) -> set[
     return await ProviderCredentialRepository(session, user_id).providers_with_keys()
 
 
+_SUGGEST_FOR = {"context_too_long", "rate_limited", "quota_exhausted"}
+
+
+async def add_suggestions(
+    session: AsyncSession, user_id: uuid.UUID, model: ModelInfo, error: AppError
+) -> None:
+    """Context, rate limit and quota errors carry `suggested_models` in their details."""
+    if error.code in _SUGGEST_FOR and "suggested_models" not in error.details:
+        error.details["suggested_models"] = await suggest_models(
+            session, user_id, model, error.code
+        )
+
+
 async def suggest_models(
     session: AsyncSession, user_id: uuid.UUID, current: ModelInfo, reason: str
 ) -> list[dict[str, Any]]:
@@ -256,6 +270,7 @@ __all__ = [
     "UsageLinks",
     "UsagePurpose",
     "UsageTrigger",
+    "add_suggestions",
     "chat_model_with_key",
     "configured_embedding_model",
     "count_tokens",

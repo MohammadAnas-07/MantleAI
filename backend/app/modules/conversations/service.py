@@ -63,13 +63,13 @@ from app.modules.llm.service import (
     UsageLinks,
     UsagePurpose,
     UsageTrigger,
+    add_suggestions,
     chat_model_with_key,
     count_tokens,
     get_chat_model,
     get_model_settings,
     providers_with_keys,
     require_key,
-    suggest_models,
 )
 from app.modules.projects.service import (
     DroppedPin,
@@ -88,7 +88,6 @@ from app.modules.rag.service import (
 logger = logging.getLogger(__name__)
 
 TITLE_LENGTH = 60
-_SUGGEST_FOR = {"context_too_long", "rate_limited", "quota_exhausted"}
 
 
 class GenerationInProgress(AppError):
@@ -237,9 +236,7 @@ async def build_context(
     try:
         return builder.build(model, inputs)
     except ContextTooLong as exc:
-        exc.details["suggested_models"] = await suggest_models(
-            session, user_id, model, "context_too_long"
-        )
+        await add_suggestions(session, user_id, model, exc)
         raise
 
 
@@ -552,11 +549,8 @@ async def stream_reply(
             await _finish(session, user_id, prepared, text="".join(parts),
                           status=MessageStatus.ERROR, error_code=exc.code, done=None,
                           gateway=gateway)  # fmt: skip
+            await add_suggestions(session, user_id, prepared.model, exc)
             details = dict(exc.details)
-            if exc.code in _SUGGEST_FOR:
-                details["suggested_models"] = await suggest_models(
-                    session, user_id, prepared.model, exc.code
-                )
             yield SseEvent(
                 "error",
                 {
