@@ -9,7 +9,6 @@ from types import ModuleType
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.projects.repository import ProjectRepository
 from tests.rag_helpers import make_rag_world
 
 BACKEND = Path(__file__).resolve().parents[1]
