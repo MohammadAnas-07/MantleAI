@@ -11,7 +11,6 @@ with the same rules as pinned items. Too big even then: ContextTooLong with sugg
 """
 
 import json
-import math
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
@@ -36,14 +35,12 @@ from app.modules.workflow.state import StageView
 
 def output_reserve(model: ModelInfo) -> int:
     """Tokens kept free for the reply: AGENT_MAX_OUTPUT_TOKENS, or less if the model allows less."""
-    limit = settings.agent_max_output_tokens
-    return min(limit, model.max_output_tokens) if model.max_output_tokens else limit
+    return model.reply_reserve(settings.agent_max_output_tokens)
 
 
 def input_budget(model: ModelInfo) -> int:
     """Tokens the prompt may use for this model."""
-    margin = math.ceil(model.context_window * settings.context_safety_margin)
-    budget = model.context_window - output_reserve(model) - margin
+    budget = model.prompt_budget(settings.agent_max_output_tokens, settings.context_safety_margin)
     return max(min(budget, settings.agent_max_input_tokens), 0)
 
 

@@ -1,5 +1,6 @@
 """Public interface of the llm module. Other modules and the app use only this file (rule 6)."""
 
+import math
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
@@ -59,6 +60,22 @@ class ModelInfo:
     supports_tools: bool
     input_cost_per_mtok: Decimal | None = None
     output_cost_per_mtok: Decimal | None = None
+
+    def reply_reserve(self, wanted: int) -> int:
+        """Tokens kept free for the reply: `wanted`, or less if the model allows less."""
+        return min(wanted, self.max_output_tokens) if self.max_output_tokens else wanted
+
+    def safety_margin(self, share: float) -> int:
+        """Tokens left unused because token counts are estimates."""
+        return math.ceil(self.context_window * share)
+
+    def prompt_budget(self, wanted_reply: int, margin_share: float) -> int:
+        """Tokens the prompt may use: the window minus the reply reserve and the margin."""
+        return (
+            self.context_window
+            - self.reply_reserve(wanted_reply)
+            - self.safety_margin(margin_share)
+        )
 
 
 @dataclass(frozen=True)

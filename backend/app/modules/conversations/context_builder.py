@@ -25,7 +25,6 @@ no I/O. The same inputs always give the same output.
 """
 
 import json
-import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -322,11 +321,11 @@ def _label(block: RetrievedBlock) -> str:
 
 def compute_budget(model: ModelInfo, budget: BudgetSettings) -> tuple[int, int, int]:
     """(budget, reserved output, safety margin) in tokens."""
-    reserved = budget.reserved_output_tokens
-    if model.max_output_tokens:
-        reserved = min(reserved, model.max_output_tokens)
-    margin = math.ceil(model.context_window * budget.safety_margin)
-    return model.context_window - reserved - margin, reserved, margin
+    return (
+        model.prompt_budget(budget.reserved_output_tokens, budget.safety_margin),
+        model.reply_reserve(budget.reserved_output_tokens),
+        model.safety_margin(budget.safety_margin),
+    )
 
 
 def required_start(history: list[HistoryMessage], keep_recent_turns: int) -> int:
