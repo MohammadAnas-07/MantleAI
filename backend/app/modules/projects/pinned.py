@@ -34,7 +34,6 @@ _PRIORITY_RANK = {
 }
 
 
-# Our own data tags; app.core.prompt_data also covers chat-template boundaries.
 class MemoryRow(Protocol):
     """The attributes pinning reads from a memory item."""
 
