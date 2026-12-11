@@ -1,0 +1,65 @@
+# Paraphrased evaluation questions for the fixitbro-eval clone (a public repository of the author).
+# Author-made, written by reading the target's files directly, NOT by using Mantle's search.
+# Each one rewrites a question from eval-questions-fixitbro.yaml in plain words, avoiding the
+# names and terms used in the code and in the original wording. Same expected_files.
+# kind: lookup = a direct lookup; where = "where is X handled"; concept = a concept question.
+- id: p01
+  kind: lookup
+  question: What is the upper limit on how many documents an automatic repair pass is allowed to touch at once?
+  expected_files: [packages/core/src/fixer/safety.ts]
+- id: p02
+  kind: lookup
+  question: For how many days must saved copies of originals be left alone by the tidy-up that deletes old data?
+  expected_files: [packages/core/src/store/retention.ts]
+- id: p03
+  kind: lookup
+  question: Beyond how many megabytes does the tool's hidden working folder get trimmed when it starts up?
+  expected_files: [packages/core/src/store/retention.ts]
+- id: p04
+  kind: lookup
+  question: How many past repair attempts does the on-disk database hold on to before discarding the oldest?
+  expected_files: [packages/core/src/store/jsonStore.ts]
+- id: p05
+  kind: lookup
+  question: How many of the most recent output lines from the app under test are remembered in memory?
+  expected_files: [packages/core/src/collectors/serverLogs.ts]
+- id: p06
+  kind: lookup
+  question: Which lowest runtime release does the health-check command accept as good enough?
+  expected_files: [packages/mcp-server/src/setup/doctor.ts]
+- id: p07
+  kind: where
+  question: Which piece of code keeps trying again when the operating system refuses to move a file because another program holds it?
+  expected_files: [packages/core/src/files/rename.ts]
+- id: p08
+  kind: where
+  question: Which piece of code splits the textual trace of a crash into individual call entries with file, row and column?
+  expected_files: [packages/core/src/issues/stack.ts]
+- id: p09
+  kind: where
+  question: Which piece of code reacts to key presses that jump around the browser UI?
+  expected_files: [apps/dashboard/src/hooks/useShortcuts.ts]
+- id: p10
+  kind: where
+  question: Which piece of code re-opens the server-pushed update feed after it drops, waiting longer between each attempt?
+  expected_files: [apps/dashboard/src/hooks/useLiveEvents.ts]
+- id: p11
+  kind: where
+  question: Which piece of code swaps a snippet of text inside a document without turning Windows-style newlines into Unix-style ones?
+  expected_files: [packages/core/src/fixer/edits.ts]
+- id: p12
+  kind: concept
+  question: What prevents the tool from trying a third time to repair a problem that two earlier attempts already undid?
+  expected_files: [packages/core/src/fixer/history.ts]
+- id: p13
+  kind: concept
+  question: By what means does the tool learn whether anything is answering on the local machine at the app's address?
+  expected_files: [packages/core/src/browser/reach.ts]
+- id: p14
+  kind: concept
+  question: How does a stalled operation get abandoned and turned into an error message that says how many seconds passed?
+  expected_files: [packages/core/src/timeout.ts]
+- id: p15
+  kind: concept
+  question: What stops a launched helper program from producing too much output or running for too long?
+  expected_files: [packages/core/src/scanners/runCommand.ts]

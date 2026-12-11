@@ -38,6 +38,11 @@ Refused when loading: duplicate ids, empty `expected_files`, more than 3 files, 
 
 The draft set for the first target is `docs/eval-questions-fixitbro.yaml` (25 questions).
 
+A second file, `docs/eval-questions-fixitbro-paraphrased.yaml` (15 questions, ids `p01` to `p15`),
+rewrites 15 of those questions in plain words that avoid the code's names and the original
+wording, with the same expected files. Run the script twice, once per question file, and
+compare recall. The paraphrases are author-made too, so they carry the same bias.
+
 ## Status of a question at run time
 
 The script checks the index when it runs, not when the questions were written.
