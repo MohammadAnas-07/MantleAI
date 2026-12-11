@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.modules.llm.service import Gateway
+from app.modules.llm.service import Gateway, chat_model_with_key
 from app.modules.projects.service import get_project, memory_refs
 from app.modules.workflow.context import (
     AgentInputs,
@@ -28,7 +28,6 @@ from app.modules.workflow.models import AgentName, AgentRun, RunStatus, RunType
 from app.modules.workflow.outputs import GapReport, References, check_references
 from app.modules.workflow.prompts import GAP_FINDER_PROMPT, load_prompt
 from app.modules.workflow.run_setup import (
-    chat_model_with_key,
     check_cost,
     create_run,
     estimate,

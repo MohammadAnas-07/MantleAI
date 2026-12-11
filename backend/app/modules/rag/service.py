@@ -21,6 +21,7 @@ from app.modules.llm.service import (
     ModelUnavailable,
     UsageLinks,
     UsageTrigger,
+    configured_embedding_model,
     get_embedding_model,
 )
 from app.modules.projects.service import ProjectInfo, get_project, set_root_path
@@ -214,7 +215,7 @@ async def index_status_many(
     if not ids:
         return {}
     try:
-        current = (await get_embedding_model(session, user_id, require_key=False)).litellm_model
+        current = (await configured_embedding_model(session, user_id)).litellm_model
     except ModelUnavailable:
         current = None
 

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.modules.llm.backend import Backend, ChatMessages, EmbedInputType, TextDelta, UsageInfo
+from app.modules.llm.catalog import usable_as
 from app.modules.llm.crypto import DecryptionError, decrypt_secret
 from app.modules.llm.errors import (
     LLMError,
@@ -84,13 +85,13 @@ class Gateway:
     # ---- lookups -------------------------------------------------------------------------
 
     async def get_model(
-        self, session: AsyncSession, model_id: uuid.UUID, kind: ModelKind | None = None
+        self, session: AsyncSession, model_id: uuid.UUID, kind: ModelKind
     ) -> ModelConfig:
         model = await ModelConfigRepository(session).get(model_id)
-        if model is None or not model.enabled:
-            raise ModelUnavailable("This model doesn't exist or is disabled.")
-        if kind is not None and model.kind != kind:
-            raise ModelUnavailable(f"This model can't be used for {kind.value}.")
+        if not usable_as(model, kind):
+            raise ModelUnavailable(
+                f"This model doesn't exist, is disabled, or isn't a {kind.value} model."
+            )
         return model
 
     async def _api_key(
@@ -106,7 +107,7 @@ class Gateway:
             )
         if credential is None:
             raise NoCredential(
-                f"Add an API key for {model.provider} to use this model.",
+                f"Add an API key for {model.provider} to use {model.display_name}.",
                 details={"provider": model.provider},
             )
         try:

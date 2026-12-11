@@ -60,14 +60,15 @@ from app.modules.llm.service import (
     Gateway,
     LLMError,
     ModelInfo,
-    NoCredential,
     UsageLinks,
     UsagePurpose,
     UsageTrigger,
+    chat_model_with_key,
     count_tokens,
     get_chat_model,
     get_model_settings,
     providers_with_keys,
+    require_key,
     suggest_models,
 )
 from app.modules.projects.service import (
@@ -142,14 +143,6 @@ async def list_messages(
 
 
 # ---- context ---------------------------------------------------------------------------------
-
-
-async def _require_key(session: AsyncSession, user_id: uuid.UUID, model: ModelInfo) -> None:
-    if model.provider not in await providers_with_keys(session, user_id):
-        raise NoCredential(
-            f"Add an API key for {model.provider} to use {model.display_name}.",
-            details={"provider": model.provider},
-        )
 
 
 def pinned_token_budget(model: ModelInfo) -> int:
@@ -418,8 +411,7 @@ async def prepare_reply(
     """Check everything that can fail before streaming, then save the user message and an
     empty assistant message. Errors here are normal HTTP errors (404, 409, 413, 422)."""
     conversation = await get_conversation(session, user_id, conversation_id)
-    model = await get_chat_model(session, conversation.current_model_id)
-    await _require_key(session, user_id, model)
+    model = await chat_model_with_key(session, user_id, conversation.current_model_id)
     if _lock_held(conversation.generating_since):
         # A cheap early check, so a refused message costs no query embedding. The atomic
         # claim below still decides.
@@ -739,7 +731,7 @@ async def switch_model(
     if new_model.id == conversation.current_model_id:
         raise AppError("The conversation already uses this model.", code="same_model",
                        status_code=422)  # fmt: skip
-    await _require_key(session, user_id, new_model)
+    await require_key(session, user_id, new_model)
     old_model = await get_chat_model(session, conversation.current_model_id)
 
     conversations = ConversationRepository(session, user_id)

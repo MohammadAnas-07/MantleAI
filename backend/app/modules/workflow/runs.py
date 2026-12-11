@@ -30,7 +30,14 @@ from app.core.config import settings
 from app.core.errors import AppError, NotFound
 from app.core.prompt_data import retrieved_text
 from app.core.repositories import UserRepository
-from app.modules.llm.service import ChatMessages, Gateway, LLMError, ModelInfo, UsageLinks
+from app.modules.llm.service import (
+    ChatMessages,
+    Gateway,
+    LLMError,
+    ModelInfo,
+    UsageLinks,
+    chat_model_with_key,
+)
 from app.modules.projects.service import MemoryRef, get_project, memory_refs
 from app.modules.rag.service import retrieve_for_context
 from app.modules.workflow.context import (
@@ -61,7 +68,6 @@ from app.modules.workflow.outputs import (
 )
 from app.modules.workflow.prompts import PLANNER_PROMPT, REVIEWER_PROMPT, load_prompt
 from app.modules.workflow.run_setup import (
-    chat_model_with_key,
     check_cost,
     create_run,
     error_fields,

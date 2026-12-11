@@ -14,10 +14,7 @@ from app.core.config import settings
 from app.core.errors import AppError, NotFound
 from app.modules.llm.service import (
     ModelInfo,
-    NoCredential,
     cost_usd,
-    get_chat_model,
-    providers_with_keys,
     suggest_models,
 )
 from app.modules.workflow.context import output_reserve
@@ -30,19 +27,6 @@ _SUGGEST_FOR = {"context_too_long", "rate_limited", "quota_exhausted"}
 def now() -> datetime:
     """The current time in UTC."""
     return datetime.now(UTC)
-
-
-async def chat_model_with_key(
-    session: AsyncSession, user_id: uuid.UUID, model_id: uuid.UUID
-) -> ModelInfo:
-    """An enabled chat model the user has a key for; 422 otherwise."""
-    model = await get_chat_model(session, model_id)
-    if model.provider not in await providers_with_keys(session, user_id):
-        raise NoCredential(
-            f"Add an API key for {model.provider} to use {model.display_name}.",
-            details={"provider": model.provider},
-        )
-    return model
 
 
 def estimate(model: ModelInfo, prompt_tokens: list[int]) -> dict[str, Any]:

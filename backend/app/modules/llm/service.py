@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.modules.llm.backend import Backend, ChatMessages, EmbedInputType
-from app.modules.llm.catalog import seed_default_models
+from app.modules.llm.catalog import seed_default_models, usable_as
 from app.modules.llm.crypto import MasterKeyError, key_hint, validate_master_key
 from app.modules.llm.errors import (
     AuthFailed,
@@ -114,9 +114,29 @@ def _info(model: ModelConfig) -> ModelInfo:
 async def get_chat_model(session: AsyncSession, model_id: uuid.UUID) -> ModelInfo:
     """An enabled chat model, or ModelUnavailable."""
     model = await ModelConfigRepository(session).get(model_id)
-    if model is None or not model.enabled or model.kind != ModelKind.CHAT:
+    if not usable_as(model, ModelKind.CHAT):
         raise ModelUnavailable("This model doesn't exist, is disabled, or isn't a chat model.")
     return _info(model)
+
+
+async def require_key(
+    session: AsyncSession, user_id: uuid.UUID, model: ModelInfo | EmbeddingModelInfo
+) -> None:
+    """NoCredential unless the user has a key for the model's provider."""
+    if model.provider not in await providers_with_keys(session, user_id):
+        raise NoCredential(
+            f"Add an API key for {model.provider} to use {model.display_name}.",
+            details={"provider": model.provider},
+        )
+
+
+async def chat_model_with_key(
+    session: AsyncSession, user_id: uuid.UUID, model_id: uuid.UUID
+) -> ModelInfo:
+    """An enabled chat model the user has a key for; 422 otherwise."""
+    model = await get_chat_model(session, model_id)
+    await require_key(session, user_id, model)
+    return model
 
 
 async def list_chat_models(session: AsyncSession) -> list[ModelInfo]:
@@ -164,14 +184,21 @@ async def get_model_settings(session: AsyncSession, user_id: uuid.UUID) -> Model
     return ModelSettings(row.utility_model_id, row.background_summary_enabled)
 
 
-async def get_embedding_model(
-    session: AsyncSession, user_id: uuid.UUID, *, require_key: bool = True
+async def get_embedding_model(session: AsyncSession, user_id: uuid.UUID) -> EmbeddingModelInfo:
+    """The user's embedding model (configured_embedding_model), or NoCredential when the user
+    has no key for its provider."""
+    model = await configured_embedding_model(session, user_id)
+    await require_key(session, user_id, model)
+    return model
+
+
+async def configured_embedding_model(
+    session: AsyncSession, user_id: uuid.UUID
 ) -> EmbeddingModelInfo:
     """The user's embedding model: their setting, else `DEFAULT_EMBEDDING_MODEL`.
 
     Raises ModelUnavailable when it is missing, disabled, or its dimension doesn't match the
-    vector column, and (with `require_key`) NoCredential when the user has no key for its
-    provider.
+    vector column.
     """
     models = ModelConfigRepository(session)
     row = await UserModelSettingsRepository(session, user_id).get_for_user()
@@ -181,19 +208,9 @@ async def get_embedding_model(
     if model is None:
         found = await models.list(litellm_model=settings.default_embedding_model, limit=1)
         model = found[0] if found else None
-    if (
-        model is None
-        or not model.enabled
-        or model.kind != ModelKind.EMBEDDING
-        or model.embedding_dimensions != settings.embedding_dimensions
-    ):
+    if not usable_as(model, ModelKind.EMBEDDING):
         raise ModelUnavailable(
             "Pick an enabled embedding model in /api/v1/settings/models before indexing."
-        )
-    if require_key and model.provider not in await providers_with_keys(session, user_id):
-        raise NoCredential(
-            f"Add an API key for {model.provider} to index with {model.display_name}.",
-            details={"provider": model.provider},
         )
     return EmbeddingModelInfo(
         id=model.id,
@@ -239,6 +256,8 @@ __all__ = [
     "UsageLinks",
     "UsagePurpose",
     "UsageTrigger",
+    "chat_model_with_key",
+    "configured_embedding_model",
     "count_tokens",
     "get_chat_model",
     "get_embedding_model",
@@ -249,6 +268,7 @@ __all__ = [
     "key_status",
     "list_chat_models",
     "providers_with_keys",
+    "require_key",
     "seed_default_models",
     "suggest_models",
     "unreadable_providers",
@@ -261,7 +281,7 @@ async def get_embedding_model_by_id(
 ) -> EmbeddingModelInfo:
     """An enabled embedding model by id (for a job that snapshotted it), or ModelUnavailable."""
     model = await ModelConfigRepository(session).get(model_id)
-    if model is None or not model.enabled or model.kind != ModelKind.EMBEDDING:
+    if not usable_as(model, ModelKind.EMBEDDING):
         raise ModelUnavailable("The embedding model of this index run is gone or disabled.")
     return EmbeddingModelInfo(
         id=model.id,
