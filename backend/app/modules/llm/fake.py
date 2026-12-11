@@ -25,6 +25,7 @@ from app.modules.llm.backend import (
     UsageInfo,
 )
 from app.modules.llm.errors import LLMError
+from app.modules.llm.pricing import estimate_tokens
 
 Reply = str | Callable[[ChatMessages], str]
 
@@ -57,10 +58,6 @@ def word_vector(text: str, dimensions: int) -> list[float]:
         vector[0] = 1.0
         return vector
     return [v / norm for v in vector]
-
-
-def estimate_tokens(text: str) -> int:
-    return math.ceil(len(text) / 4)
 
 
 class FakeProvider:

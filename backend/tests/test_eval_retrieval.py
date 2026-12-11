@@ -1,5 +1,5 @@
 """The evaluation script's question files, scoring and offline estimate. No keys, no network,
-no database: the real run (which embeds) is only done by hand."""
+a database only for the estimate: the real run (which embeds) is only done by hand."""
 
 import importlib.util
 import sys
@@ -7,6 +7,9 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from tests.rag_helpers import make_rag_world
 
 BACKEND = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -99,8 +102,9 @@ def test_report_groups_by_kind() -> None:
     assert "0.50  0.00 1.000" in two  # half the files, not all, first one at rank 1
 
 
-def test_estimate_reads_the_folder_without_any_model_call() -> None:
-    e = ev.estimate(FIXTURES / "sample_project")
-    assert e["files"] == 16 and e["segments"] > 0 and e["tokens"] > 0
-    assert e["model"] == "gemini/gemini-embedding-001"
-    assert e["cost_usd"] > 0
+@pytest.mark.db
+async def test_estimate_comes_from_the_rag_service(session: AsyncSession) -> None:
+    world = await make_rag_world(session, FIXTURES / "sample_project", name="Estimator")
+    e = await ev.estimate(session, world.user_id, FIXTURES / "sample_project")
+    assert e.files_to_index == 16 and e.segments_to_embed > 0 and e.tokens > 0
+    assert e.model == "gemini/gemini-embedding-001" and e.cost_usd and e.cost_usd > 0

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.modules.llm.backend import Backend, ChatMessages, EmbedInputType, TextDelta, UsageInfo
+from app.modules.llm.catalog import usable_as
 from app.modules.llm.crypto import DecryptionError, decrypt_secret
 from app.modules.llm.errors import (
     LLMError,
@@ -38,6 +39,7 @@ from app.modules.llm.models import (
     UsageStatus,
     UsageTrigger,
 )
+from app.modules.llm.pricing import cost_usd
 from app.modules.llm.repository import (
     ModelConfigRepository,
     ProviderCredentialRepository,
@@ -45,8 +47,6 @@ from app.modules.llm.repository import (
 )
 
 logger = logging.getLogger(__name__)
-
-_MTOK = Decimal(1_000_000)
 
 
 @dataclass(frozen=True)
@@ -78,15 +78,6 @@ class ChatDone:
 ChatEvent = ChatDelta | ChatDone
 
 
-def _cost(model: ModelConfig, input_tokens: int, output_tokens: int) -> Decimal | None:
-    if model.input_cost_per_mtok is None or model.output_cost_per_mtok is None:
-        return None
-    return (
-        Decimal(input_tokens) * model.input_cost_per_mtok
-        + Decimal(output_tokens) * model.output_cost_per_mtok
-    ) / _MTOK
-
-
 class Gateway:
     def __init__(self, backend: Backend) -> None:
         self.backend = backend
@@ -94,13 +85,13 @@ class Gateway:
     # ---- lookups -------------------------------------------------------------------------
 
     async def get_model(
-        self, session: AsyncSession, model_id: uuid.UUID, kind: ModelKind | None = None
+        self, session: AsyncSession, model_id: uuid.UUID, kind: ModelKind
     ) -> ModelConfig:
         model = await ModelConfigRepository(session).get(model_id)
-        if model is None or not model.enabled:
-            raise ModelUnavailable("This model doesn't exist or is disabled.")
-        if kind is not None and model.kind != kind:
-            raise ModelUnavailable(f"This model can't be used for {kind.value}.")
+        if not usable_as(model, kind):
+            raise ModelUnavailable(
+                f"This model doesn't exist, is disabled, or isn't a {kind.value} model."
+            )
         return model
 
     async def _api_key(
@@ -116,7 +107,7 @@ class Gateway:
             )
         if credential is None:
             raise NoCredential(
-                f"Add an API key for {model.provider} to use this model.",
+                f"Add an API key for {model.provider} to use {model.display_name}.",
                 details={"provider": model.provider},
             )
         try:
@@ -208,7 +199,12 @@ class Gateway:
             model_id=model.id,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
-            cost_usd=_cost(model, usage.input_tokens, usage.output_tokens),
+            cost_usd=cost_usd(
+                usage.input_tokens,
+                model.input_cost_per_mtok,
+                usage.output_tokens,
+                model.output_cost_per_mtok,
+            ),
             latency_ms=int((time.monotonic() - started) * 1000),
             usage_record_id=record_id,
         )
@@ -376,7 +372,12 @@ class Gateway:
             agent_run_id=links.agent_run_id,
             input_tokens=usage.input_tokens,
             output_tokens=usage.output_tokens,
-            cost_usd=_cost(model, usage.input_tokens, usage.output_tokens),
+            cost_usd=cost_usd(
+                usage.input_tokens,
+                model.input_cost_per_mtok,
+                usage.output_tokens,
+                model.output_cost_per_mtok,
+            ),
             latency_ms=latency_ms,
             status=status,
             error_code=error_code,

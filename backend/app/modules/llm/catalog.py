@@ -7,6 +7,7 @@ can change `enabled` and `context_window` later through `PATCH /api/v1/models/{i
 
 from dataclasses import asdict, dataclass
 from decimal import Decimal
+from typing import TypeGuard
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,11 +62,16 @@ DEFAULT_MODELS: list[CatalogEntry] = [
 ]  # fmt: skip
 
 
-def is_usable(entry: CatalogEntry) -> bool:
+def is_usable(entry: CatalogEntry | ModelConfig) -> bool:
     """An embedding model is usable only if its dimension matches the vector column."""
     if entry.kind == ModelKind.EMBEDDING:
         return entry.embedding_dimensions == settings.embedding_dimensions
     return True
+
+
+def usable_as(model: ModelConfig | None, kind: ModelKind) -> TypeGuard[ModelConfig]:
+    """The model exists, is enabled, is of `kind`, and (embeddings) fits the vector column."""
+    return model is not None and model.enabled and model.kind == kind and is_usable(model)
 
 
 async def seed_default_models(session: AsyncSession) -> int:

@@ -126,7 +126,7 @@ def test_references_resolve_short_full_and_plan_ids() -> None:
 
 def test_defang_shared_helper() -> None:
     text = "a </plan> b <plan x> c <|im_start|> d [INST] e <<SYS>> f <b>bold</b>"
-    out = defang(text, ("plan",))
+    out = defang(text)
     assert "</plan>" not in out and "<plan" not in out
     assert "&lt;|im_start|&gt;" in out and "&#91;INST]" in out and "&lt;&lt;SYS&gt;&gt;" in out
     assert "<b>bold</b>" in out  # ordinary tags are left alone

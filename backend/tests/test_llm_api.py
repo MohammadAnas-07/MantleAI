@@ -142,6 +142,15 @@ async def test_models_and_settings(
         models = {m["litellm_model"]: m for m in (await client.get("/api/v1/models")).json()}
         assert models["openai/gpt-5.6"]["supports_tools"] is True
         assert models["voyage/voyage-4-lite"]["enabled"] is False  # 1024 dims != 1536 column
+        voyage = models["voyage/voyage-4-lite"]["id"]
+        wrong_dims = await client.patch(f"/api/v1/models/{voyage}", json={"enabled": True})
+        assert wrong_dims.status_code == 422
+        unusable = await client.patch(
+            "/api/v1/settings/models", json={"embedding_model_id": voyage}
+        )
+        assert unusable.status_code == 422
+        after = {m["id"]: m for m in (await client.get("/api/v1/models")).json()}
+        assert after[voyage]["enabled"] is False
 
         patched = await client.patch(f"/api/v1/models/{gpt}", json={"context_window": 8000})
         assert patched.json()["context_window"] == 8000

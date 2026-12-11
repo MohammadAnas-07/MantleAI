@@ -25,25 +25,18 @@ no I/O. The same inputs always give the same output.
 """
 
 import json
-import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import settings
-from app.core.prompt_data import defang as defang_markers
-from app.core.prompt_data import defang_attr
+from app.core.prompt_data import defang, retrieved_text
 from app.modules.conversations.prompts import SYSTEM_PROMPT, load_prompt
 from app.modules.llm.service import ChatMessages, ContextTooLong, ModelInfo
 from app.modules.projects.service import DroppedPin, PinnedItem, ProjectInfo, pinned_block
 from app.modules.rag.service import ProfileFacts, RetrievedBlock
 
 TokenCounter = Callable[[ChatMessages], int]
-
-# Our data tags (open and close, also the bare word "retrieved"). Chat-template boundaries are
-# always included by app.core.prompt_data.
-_TAGS = ("pinned_items", "project_profile", "conversation_summary", "retrieved_context",
-         "retrieved", "source")  # fmt: skip
 
 # Profile fields, most important first. Over a budget, the last one still present goes first.
 PROFILE_FIELDS = ("languages", "frameworks", "commands", "markers", "manifests", "dependencies",
@@ -199,15 +192,6 @@ def to_chat_messages(message: HistoryMessage, supports_tools: bool) -> ChatMessa
 # ---- section text ----------------------------------------------------------------------------
 
 
-def defang(text: str) -> str:
-    """Make our tags and chat-template markers inside data harmless (app.core.prompt_data)."""
-    return defang_markers(text, _TAGS)
-
-
-def _attr(value: str) -> str:
-    return defang_attr(value, _TAGS)
-
-
 def system_text(project: ProjectInfo) -> str:
     # The name and description may hold pasted text: they must not open or close a block.
     description = defang((project.description or "").strip()[:500])
@@ -216,11 +200,6 @@ def system_text(project: ProjectInfo) -> str:
         .format(project_name=defang(project.name), project_description=description)
         .strip()
     )
-
-
-def pinned_text(items: list[PinnedItem]) -> str:
-    # Rendered and defanged by the projects module (projects/pinned.py).
-    return pinned_block(items)
 
 
 def summary_text(summary: SummaryInput | None) -> str:
@@ -322,23 +301,6 @@ def profile_text(profile: ProfileFacts | None, fields: list[str]) -> str:
     )
 
 
-def source_block(block: RetrievedBlock) -> str:
-    """One retrieved block: where it is from, then the code as data."""
-    attrs = f'path="{_attr(block.path)}" lines="{block.start_line}-{block.end_line}"'
-    if block.symbol:
-        attrs += f' symbol="{_attr(block.symbol)}"'
-    if block.language:
-        attrs += f' language="{_attr(block.language)}"'
-    return f"<source {attrs}>\n{defang(block.text)}\n</source>"
-
-
-def retrieved_text(blocks: list[RetrievedBlock]) -> str:
-    if not blocks:
-        return ""
-    body = "\n".join(source_block(b) for b in blocks)
-    return f"<retrieved_context>\n{body}\n</retrieved_context>"
-
-
 def relevance_order(blocks: list[RetrievedBlock]) -> list[RetrievedBlock]:
     """Most relevant first; ties broken by path and line so the order never depends on input
     order."""
@@ -354,11 +316,11 @@ def _label(block: RetrievedBlock) -> str:
 
 def compute_budget(model: ModelInfo, budget: BudgetSettings) -> tuple[int, int, int]:
     """(budget, reserved output, safety margin) in tokens."""
-    reserved = budget.reserved_output_tokens
-    if model.max_output_tokens:
-        reserved = min(reserved, model.max_output_tokens)
-    margin = math.ceil(model.context_window * budget.safety_margin)
-    return model.context_window - reserved - margin, reserved, margin
+    return (
+        model.prompt_budget(budget.reserved_output_tokens, budget.safety_margin),
+        model.reply_reserve(budget.reserved_output_tokens),
+        model.safety_margin(budget.safety_margin),
+    )
 
 
 def required_start(history: list[HistoryMessage], keep_recent_turns: int) -> int:
@@ -418,7 +380,7 @@ class ContextBuilder:
         def system_message() -> str:
             blocks = [
                 base,
-                pinned_text(inputs.pinned[:pinned_kept]),
+                pinned_block(inputs.pinned[:pinned_kept]),
                 profile_text(inputs.profile, profile_fields),
                 summary_text(inputs.summary) if use_summary else "",
                 retrieved_text(retrieved),
@@ -526,7 +488,7 @@ class ContextBuilder:
         profile_fields: list[str],
     ) -> list[SectionReport]:
         tokens = self._tokens
-        pinned = pinned_text(inputs.pinned[:pinned_kept])
+        pinned = pinned_block(inputs.pinned[:pinned_kept])
         summary = summary_text(inputs.summary) if use_summary else ""
         retrieved_section = retrieved_text(retrieved)
         profile = profile_text(inputs.profile, profile_fields)

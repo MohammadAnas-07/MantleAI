@@ -8,7 +8,7 @@ its 20 questions.
 Indexing and every question make real, paid embedding calls with the key you saved in Mantle
 (text-only search needs no call). The folder's text goes to your embedding provider.
 `--estimate-only` makes no call at all: it reads the folder the way indexing would and prints
-the segments, tokens and cost.
+the segments, tokens and cost (it needs the database and the saved key, nothing is kept).
 
 Run from backend/ with the venv active, after `alembic upgrade head` and
 `python -m app.db.seed`, with a key saved for the embedding model's provider:
@@ -32,19 +32,18 @@ Scores per question, for the top 5 results:
 
 import argparse
 import asyncio
-import math
 import sys
 import uuid
 from dataclasses import dataclass, field
-from decimal import Decimal
 from pathlib import Path
-from typing import Any
 
 import yaml
+from sqlalchemy.ext.asyncio import AsyncSession
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import settings  # noqa: E402
+from app.modules.rag.service import Estimate  # noqa: E402
 
 BACKEND = Path(__file__).resolve().parents[1]
 SAMPLE = BACKEND / "tests" / "fixtures" / "sample_project"
@@ -155,43 +154,16 @@ class Report:
 # ---- estimate without any model call -------------------------------------------------------
 
 
-def estimate(root: Path) -> dict[str, Any]:
-    """Read `root` the way indexing does (same filters, same splitting) and count what would be
-    embedded. No database, no model call."""
-    from app.modules.llm.catalog import DEFAULT_MODELS
-    from app.modules.rag.chunker import ChunkSettings, embedding_input, split
-    from app.modules.rag.scanner import SkipReason, WalkLimits, read_text, walk
+async def estimate(session: AsyncSession, user_id: uuid.UUID, root: Path) -> Estimate:
+    """What indexing `root` would do and cost, from the same code that plans a real run. Needs
+    the database and a key saved for the embedding provider; makes no model call. The project it
+    makes to ask is rolled back with the session, so nothing is kept."""
+    from app.modules.projects.service import create_project
+    from app.modules.rag import service as rag
 
-    limits = WalkLimits(settings.index_max_file_bytes, settings.index_max_files)
-    walked = walk(root, limits)
-    report = walked.report
-    cfg = ChunkSettings.from_settings()
-    files = segments = tokens = 0
-    for entry in walked.files:
-        read = read_text(entry.abs_path, limits.max_file_bytes)
-        if read.text is None:
-            report.add(read.skip_reason or "unreadable", entry.path)
-            continue
-        parts = split(read.text, entry.language, cfg).segments
-        if len(parts) > settings.index_max_chunks_per_file:
-            report.add(SkipReason.TOO_MANY_SEGMENTS, entry.path)
-            continue
-        files += 1
-        segments += len(parts)
-        tokens += sum(
-            math.ceil(len(embedding_input(entry.path, s.symbol, s.text)) / 4) for s in parts
-        )
-    model = next(m for m in DEFAULT_MODELS if m.litellm_model == settings.default_embedding_model)
-    price = model.input_cost_per_mtok or Decimal(0)
-    return {
-        "files": files,
-        "segments": segments,
-        "tokens": tokens,
-        "cost_usd": (Decimal(tokens) * price / Decimal(1_000_000)).quantize(Decimal("0.0001")),
-        "model": model.litellm_model,
-        "provider": model.provider,
-        "skipped": report.as_dict(),
-    }
+    project = await create_project(session, user_id, f"Retrieval eval: {root.name}", None)
+    await rag.set_source(session, user_id, project.id, str(root))
+    return await rag.estimate_index(session, user_id, project.id)
 
 
 # ---- the real run --------------------------------------------------------------------------
@@ -215,7 +187,7 @@ async def index_folder(user_id: uuid.UUID, root: Path) -> uuid.UUID:
     from app.modules.rag import service as rag
 
     async with SessionLocal() as session:
-        project = await create_project(session, user_id, f"Retrieval eval: {root.name}", str(root))
+        project = await create_project(session, user_id, f"Retrieval eval: {root.name}", None)
         await rag.set_source(session, user_id, project.id, str(root))
         # force: running this script is the request; --estimate-only shows the cost beforehand.
         run = await rag.start_index(session, user_id, project.id, force=True)
@@ -288,11 +260,20 @@ async def main() -> None:
         raise SystemExit(f"Expected files not found under {root}: {missing[:5]}")
 
     if args.estimate_only:
-        e = estimate(root)
-        print(f"{root}: {e['files']} files, {e['segments']} segments, ~{e['tokens']} tokens")
-        print(f"Indexing cost with {e['model']} ({e['provider']}): about ${e['cost_usd']}")
+        from app.db.session import SessionLocal, engine
+
+        try:
+            user_id = await default_user()
+            async with SessionLocal() as session:
+                e = await estimate(session, user_id, root)
+        finally:
+            await engine.dispose()
+        print(
+            f"{root}: {e.files_to_index} files, {e.segments_to_embed} segments, ~{e.tokens} tokens"
+        )
+        print(f"Indexing cost with {e.model} ({e.provider}): about ${e.cost_usd}")
         print(f"Questions: {len(questions)} query embeddings (a few tokens each)")
-        for reason, info in e["skipped"].items():
+        for reason, info in e.skip_report.items():
             print(f"  skipped {reason}: {info['count']} (e.g. {', '.join(info['examples'][:2])})")
         return
 

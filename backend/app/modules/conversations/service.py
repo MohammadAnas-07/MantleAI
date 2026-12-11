@@ -60,15 +60,16 @@ from app.modules.llm.service import (
     Gateway,
     LLMError,
     ModelInfo,
-    NoCredential,
     UsageLinks,
     UsagePurpose,
     UsageTrigger,
+    add_suggestions,
+    chat_model_with_key,
     count_tokens,
     get_chat_model,
     get_model_settings,
     providers_with_keys,
-    suggest_models,
+    require_key,
 )
 from app.modules.projects.service import (
     DroppedPin,
@@ -87,7 +88,6 @@ from app.modules.rag.service import (
 logger = logging.getLogger(__name__)
 
 TITLE_LENGTH = 60
-_SUGGEST_FOR = {"context_too_long", "rate_limited", "quota_exhausted"}
 
 
 class GenerationInProgress(AppError):
@@ -142,14 +142,6 @@ async def list_messages(
 
 
 # ---- context ---------------------------------------------------------------------------------
-
-
-async def _require_key(session: AsyncSession, user_id: uuid.UUID, model: ModelInfo) -> None:
-    if model.provider not in await providers_with_keys(session, user_id):
-        raise NoCredential(
-            f"Add an API key for {model.provider} to use {model.display_name}.",
-            details={"provider": model.provider},
-        )
 
 
 def pinned_token_budget(model: ModelInfo) -> int:
@@ -244,9 +236,7 @@ async def build_context(
     try:
         return builder.build(model, inputs)
     except ContextTooLong as exc:
-        exc.details["suggested_models"] = await suggest_models(
-            session, user_id, model, "context_too_long"
-        )
+        await add_suggestions(session, user_id, model, exc)
         raise
 
 
@@ -366,38 +356,14 @@ async def retrieve_code(
 ) -> tuple[list[RetrievedBlock], dict[str, Any] | None]:
     """Project code for this message, and a warning when it could not be used.
 
-    Retrieval must never fail the message: a provider error (rate limit, bad key, provider
-    down) or any other failure means no retrieved code plus a warning. The query embedding is
-    logged with purpose "embedding" (its usage row is kept even when it fails).
+    The query embedding is logged with purpose "embedding"; a failure only adds a warning.
     """
     if not conversation.code_context_enabled:
         return [], None
     links = UsageLinks(project_id=conversation.project_id, conversation_id=conversation.id)
-    llm_error: LLMError | None = None
-    try:
-        async with session.begin_nested():  # a database error here must not break the reply
-            try:
-                outcome = await retrieve_for_context(
-                    session, gateway, user_id, conversation.project_id, query, links
-                )
-            except LLMError as exc:
-                llm_error = exc  # leave the savepoint normally, so the usage row stays
-    except Exception as exc:
-        logger.warning(
-            "retrieval failed conversation=%s type=%s", conversation.id, type(exc).__name__
-        )
-        return [], {
-            "code": "retrieval_failed",
-            "message": "Project code was not used: retrieval failed.",
-            "details": {},
-        }
-    if llm_error is not None:
-        logger.warning("retrieval skipped conversation=%s code=%s", conversation.id, llm_error.code)
-        return [], {
-            "code": "retrieval_failed",
-            "message": f"Project code was not used: the embedding call failed ({llm_error.code}).",
-            "details": {"error_code": llm_error.code},
-        }
+    outcome = await retrieve_for_context(
+        session, gateway, user_id, conversation.project_id, query, links
+    )
     return outcome.blocks, outcome.warning
 
 
@@ -418,8 +384,7 @@ async def prepare_reply(
     """Check everything that can fail before streaming, then save the user message and an
     empty assistant message. Errors here are normal HTTP errors (404, 409, 413, 422)."""
     conversation = await get_conversation(session, user_id, conversation_id)
-    model = await get_chat_model(session, conversation.current_model_id)
-    await _require_key(session, user_id, model)
+    model = await chat_model_with_key(session, user_id, conversation.current_model_id)
     if _lock_held(conversation.generating_since):
         # A cheap early check, so a refused message costs no query embedding. The atomic
         # claim below still decides.
@@ -560,11 +525,8 @@ async def stream_reply(
             await _finish(session, user_id, prepared, text="".join(parts),
                           status=MessageStatus.ERROR, error_code=exc.code, done=None,
                           gateway=gateway)  # fmt: skip
+            await add_suggestions(session, user_id, prepared.model, exc)
             details = dict(exc.details)
-            if exc.code in _SUGGEST_FOR:
-                details["suggested_models"] = await suggest_models(
-                    session, user_id, prepared.model, exc.code
-                )
             yield SseEvent(
                 "error",
                 {
@@ -739,7 +701,7 @@ async def switch_model(
     if new_model.id == conversation.current_model_id:
         raise AppError("The conversation already uses this model.", code="same_model",
                        status_code=422)  # fmt: skip
-    await _require_key(session, user_id, new_model)
+    await require_key(session, user_id, new_model)
     old_model = await get_chat_model(session, conversation.current_model_id)
 
     conversations = ConversationRepository(session, user_id)

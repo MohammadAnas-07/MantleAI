@@ -12,7 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import CurrentUserId, DbSession
 from app.core.errors import AppError, NotFound
 from app.core.repositories import AuditEventRepository
+from app.modules.llm.catalog import is_usable, usable_as
 from app.modules.llm.crypto import can_decrypt
+from app.modules.llm.errors import ModelUnavailable
 from app.modules.llm.gateway import Gateway
 from app.modules.llm.models import ModelKind, ProviderCredential
 from app.modules.llm.providers import PROVIDERS
@@ -150,9 +152,17 @@ async def update_model(
 ) -> ModelOut:
     values = body.model_dump(exclude_none=True)
     repo = ModelConfigRepository(session)
-    model = await repo.update(model_id, **values) if values else await repo.get(model_id)
+    model = await repo.get(model_id)
     if model is None:
         raise NotFound("Model not found.")
+    if values.get("enabled") and not is_usable(model):
+        raise ModelUnavailable(
+            "This embedding model's dimension doesn't match the vector column, so it can't be "
+            "enabled."
+        )
+    if values:
+        model = await repo.update(model_id, **values)
+        assert model is not None
     await session.commit()
     return ModelOut.model_validate(model)
 
@@ -177,13 +187,8 @@ async def get_model_settings(session: DbSession, user_id: CurrentUserId) -> Mode
 async def _check_model(session: AsyncSession, model_id: uuid.UUID | None, kind: ModelKind) -> None:
     if model_id is None:
         return
-    model = await ModelConfigRepository(session).get(model_id)
-    if model is None or model.kind != kind or not model.enabled:
-        raise AppError(
-            f"That model is not an enabled {kind.value} model.",
-            code="model_unavailable",
-            status_code=422,
-        )
+    if not usable_as(await ModelConfigRepository(session).get(model_id), kind):
+        raise ModelUnavailable(f"That model is not an enabled {kind.value} model.")
 
 
 @router.patch("/settings/models")

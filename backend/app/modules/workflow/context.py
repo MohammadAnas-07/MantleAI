@@ -11,7 +11,6 @@ with the same rules as pinned items. Too big even then: ContextTooLong with sugg
 """
 
 import json
-import math
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
@@ -19,46 +18,29 @@ from dataclasses import dataclass, field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.prompt_data import defang, defang_attr
+from app.core.prompt_data import defang
 from app.modules.llm.service import (
     ChatMessages,
     ContextTooLong,
     Gateway,
     ModelInfo,
+    add_suggestions,
     count_tokens,
-    suggest_models,
 )
-from app.modules.projects.service import MemoryRef, ProjectInfo, pinned_block, pinned_selection
+from app.modules.projects.service import MemoryRef, ProjectInfo, pinned_lines, pinned_selection
 from app.modules.rag.service import RetrievedBlock
 from app.modules.workflow.outputs import Plan
 from app.modules.workflow.state import StageView
 
-TAGS = (
-    "project", "stage", "project_memory", "pinned_items", "requirement", "plan",
-    "retrieved_context", "source",
-)  # fmt: skip
-
-
-def attr(value: str) -> str:
-    """A path, symbol or language for a quoted attribute: defanged and quote-escaped."""
-    return defang_attr(value, TAGS)
-
-
-def safe(text: str) -> str:
-    """Defang our tags and chat-template markers inside untrusted text."""
-    return defang(text, TAGS)
-
 
 def output_reserve(model: ModelInfo) -> int:
     """Tokens kept free for the reply: AGENT_MAX_OUTPUT_TOKENS, or less if the model allows less."""
-    limit = settings.agent_max_output_tokens
-    return min(limit, model.max_output_tokens) if model.max_output_tokens else limit
+    return model.reply_reserve(settings.agent_max_output_tokens)
 
 
 def input_budget(model: ModelInfo) -> int:
     """Tokens the prompt may use for this model."""
-    margin = math.ceil(model.context_window * settings.context_safety_margin)
-    budget = model.context_window - output_reserve(model) - margin
+    budget = model.prompt_budget(settings.agent_max_output_tokens, settings.context_safety_margin)
     return max(min(budget, settings.agent_max_input_tokens), 0)
 
 
@@ -83,7 +65,7 @@ def project_text(project: ProjectInfo, memory: list[MemoryRef]) -> str:
     if project.description:
         lines.append(f"description: {project.description.strip()[:500]}")
     lines.append(f"memory: {summary}")
-    return "<project>\n" + safe("\n".join(lines)) + "\n</project>"
+    return "<project>\n" + defang("\n".join(lines)) + "\n</project>"
 
 
 def stage_text(stage: StageView) -> str:
@@ -98,12 +80,12 @@ def stage_text(stage: StageView) -> str:
         lines.append("expected in memory:")
         for rule, have in stage.artifacts:
             lines.append(f"- {rule.text} (have {have})")
-    return "<stage>\n" + safe("\n".join(lines)) + "\n</stage>"
+    return "<stage>\n" + defang("\n".join(lines)) + "\n</stage>"
 
 
 def requirement_text(text: str) -> str:
     """The requirement the Planner works on."""
-    return "<requirement>\n" + safe(text.strip()) + "\n</requirement>"
+    return "<requirement>\n" + defang(text.strip()) + "\n</requirement>"
 
 
 def plan_text(plan: Plan) -> str:
@@ -116,22 +98,7 @@ def plan_text(plan: Plan) -> str:
         "risks": data["risks"],
         "open_questions": data["open_questions"],
     }
-    return "<plan>\n" + safe(json.dumps(numbered, indent=1, ensure_ascii=False)) + "\n</plan>"
-
-
-def code_text(blocks: list[RetrievedBlock]) -> str:
-    """Retrieved code blocks as `<source>` data, or nothing."""
-    if not blocks:
-        return ""
-    parts = []
-    for b in blocks:
-        attrs = f'path="{attr(b.path)}" lines="{b.start_line}-{b.end_line}"'
-        if b.symbol:
-            attrs += f' symbol="{attr(b.symbol)}"'
-        if b.language:
-            attrs += f' language="{attr(b.language)}"'
-        parts.append(f"<source {attrs}>\n{safe(b.text)}\n</source>")
-    return "<retrieved_context>\n" + "\n".join(parts) + "\n</retrieved_context>"
+    return "<plan>\n" + defang(json.dumps(numbered, indent=1, ensure_ascii=False)) + "\n</plan>"
 
 
 def messages(system_text: str, sections: list[str]) -> ChatMessages:
@@ -161,9 +128,7 @@ async def load_memory(
         session, user_id, project_id,
         max_tokens=int(input_budget(model) * settings.agent_memory_max_share), count=count,
     )  # fmt: skip
-    block = pinned_block(selection.items)
-    lines = block.splitlines()[1:-1] if block else []
-    text = "\n".join(safe(line) for line in lines) or "(no memory items)"
+    text = pinned_lines(selection.items) or "(no memory items)"
     inputs.memory_text = "<project_memory>\n" + text + "\n</project_memory>"
     inputs.memory_dropped = len(selection.dropped)
 
@@ -184,8 +149,6 @@ async def check_fits(
             "Pick a model with a bigger context window, or trim project memory.",
             details={"model": model.litellm_model, "tokens": tokens, "budget": budget},
         )
-        error.details["suggested_models"] = await suggest_models(
-            session, user_id, model, "context_too_long"
-        )
+        await add_suggestions(session, user_id, model, error)
         raise error
     return tokens

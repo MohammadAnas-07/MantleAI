@@ -25,7 +25,6 @@ Logs hold paths, counts and timings only, never file contents.
 import asyncio
 import hashlib
 import logging
-import math
 import time
 import uuid
 from collections import defaultdict
@@ -52,6 +51,8 @@ from app.modules.llm.service import (
     RateLimited,
     UsageLinks,
     UsageTrigger,
+    cost_usd,
+    estimate_tokens,
     get_embedding_model,
     get_embedding_model_by_id,
 )
@@ -90,8 +91,6 @@ logger = logging.getLogger(__name__)
 # Replaced in tests, so backoff and batch delays don't slow the suite down.
 _sleep = asyncio.sleep
 
-_MTOK = Decimal(1_000_000)
-
 
 class IndexInProgress(AppError):
     status_code = 409
@@ -121,17 +120,6 @@ class _RunError(Exception):
 # Run failure reasons (index_runs.error) set by this file, besides the gateway error codes.
 DAILY_QUOTA_EXHAUSTED = "daily_quota_exhausted"
 RATE_LIMIT_WAIT_EXCEEDED = "rate_limit_wait_exceeded"
-
-
-def estimate_tokens(text: str) -> int:
-    """About 4 characters per token. Good enough for a cost estimate."""
-    return math.ceil(len(text) / 4)
-
-
-def _cost(tokens: int, model: EmbeddingModelInfo) -> Decimal | None:
-    if model.input_cost_per_mtok is None:
-        return None
-    return (Decimal(tokens) * model.input_cost_per_mtok / _MTOK).quantize(Decimal("0.000001"))
 
 
 def _now() -> datetime:
@@ -369,7 +357,7 @@ def _estimate(plan: Plan, model: EmbeddingModelInfo) -> Estimate:
         segments_to_embed=len(to_embed),
         segments_reused=reused,
         tokens=tokens,
-        cost_usd=_cost(tokens, model),
+        cost_usd=cost_usd(tokens, model.input_cost_per_mtok),
         provider=model.provider,
         model=model.litellm_model,
         cost_limit_usd=settings.index_cost_limit_usd,
@@ -757,7 +745,7 @@ async def _execute(
                 )
         run.chunks_created += len(batch)
         run.tokens += tokens
-        run.cost_estimate_usd = _cost(run.tokens, model)
+        run.cost_estimate_usd = cost_usd(run.tokens, model.input_cost_per_mtok)
         await session.commit()
         logger.info(
             "index batch run=%s batch=%d/%d items=%d tokens=%d ms=%d",

@@ -80,12 +80,16 @@ export function startErrorText(error: unknown): string {
 const part = (value: unknown, fallback: string): string =>
   typeof value === "string" || typeof value === "number" ? String(value) : fallback;
 
+const CODE_SEARCH_FAILED = "Code search failed, so the run had no code context.";
+
 const WARNING_TEXT: Record<string, (w: RunWarning) => string> = {
   unknown_reference: (w) =>
     `A reference in ${part(w.where, "the answer")} to an item the project doesn't have was dropped.`,
   memory_trimmed: (w) =>
     `${part(w.count, "Some")} memory items did not fit in the prompt and were left out.`,
-  code_context_failed: () => "Code search failed, so the run had no code context.",
+  retrieval_failed: () => CODE_SEARCH_FAILED,
+  // Runs saved before retrieval warnings were shared with chat.
+  code_context_failed: () => CODE_SEARCH_FAILED,
   dependency_not_saved: (w) =>
     `Proposed task ${part(w.task, "?")} depends on task ${part(w.depends_on, "?")}, which was not chosen, so that link was not saved.`,
 };

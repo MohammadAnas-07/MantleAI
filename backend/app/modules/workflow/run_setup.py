@@ -14,17 +14,13 @@ from app.core.config import settings
 from app.core.errors import AppError, NotFound
 from app.modules.llm.service import (
     ModelInfo,
-    NoCredential,
-    get_chat_model,
-    providers_with_keys,
-    suggest_models,
+    add_suggestions,
+    cost_usd,
 )
 from app.modules.workflow.context import output_reserve
 from app.modules.workflow.models import ACTIVE_RUN_STATUSES, AgentRun, RunStatus, RunType
 
-_MTOK = Decimal(1_000_000)
 # Errors that come with "switch to one of these models" suggestions.
-_SUGGEST_FOR = {"context_too_long", "rate_limited", "quota_exhausted"}
 
 
 def now() -> datetime:
@@ -32,31 +28,14 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-async def chat_model_with_key(
-    session: AsyncSession, user_id: uuid.UUID, model_id: uuid.UUID
-) -> ModelInfo:
-    """An enabled chat model the user has a key for; 422 otherwise."""
-    model = await get_chat_model(session, model_id)
-    if model.provider not in await providers_with_keys(session, user_id):
-        raise NoCredential(
-            f"Add an API key for {model.provider} to use {model.display_name}.",
-            details={"provider": model.provider},
-        )
-    return model
-
-
 def estimate(model: ModelInfo, prompt_tokens: list[int]) -> dict[str, Any]:
     """Tokens and cost if every step uses its whole output reserve (an upper bound)."""
     reserve = output_reserve(model)
     input_tokens = sum(prompt_tokens)
     output_tokens = reserve * len(prompt_tokens)
-    cost: Decimal | None = None
-    if model.input_cost_per_mtok is not None and model.output_cost_per_mtok is not None:
-        cost = (
-            Decimal(input_tokens) * model.input_cost_per_mtok
-            + Decimal(output_tokens) * model.output_cost_per_mtok
-        ) / _MTOK
-        cost = cost.quantize(Decimal("0.000001"))
+    cost = cost_usd(
+        input_tokens, model.input_cost_per_mtok, output_tokens, model.output_cost_per_mtok
+    )
     return {
         "steps": len(prompt_tokens),
         "input_tokens": input_tokens,
@@ -148,10 +127,9 @@ async def error_fields(
 ) -> dict[str, Any]:
     """The columns that say why a run failed. Rate limit and context errors carry suggested
     models (also added to `error.details`, for the response)."""
+    if model is not None:
+        await add_suggestions(session, user_id, model, error)
     details = dict(error.details)
-    if model is not None and error.code in _SUGGEST_FOR and "suggested_models" not in details:
-        details["suggested_models"] = await suggest_models(session, user_id, model, error.code)
-        error.details["suggested_models"] = details["suggested_models"]
     return {"error": error.code, "error_message": error.message, "error_details": details}
 
 
