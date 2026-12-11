@@ -1,0 +1,103 @@
+# Draft evaluation questions for the fixitbro-eval clone (a public repository of the author).
+# Author-made, written by reading the target's files directly, NOT by using Mantle's search.
+# kind: lookup = a direct lookup; where = "where is X handled"; concept = a concept question.
+- id: q01
+  kind: lookup
+  question: What is the maximum number of files one fix or fix_all run may change?
+  expected_files: [packages/core/src/fixer/safety.ts]
+- id: q02
+  kind: lookup
+  question: How long are backups and fix records protected from age-based cleanup?
+  expected_files: [packages/core/src/store/retention.ts]
+- id: q03
+  kind: lookup
+  question: What is the size cap of the .fixitbro store that is checked at startup?
+  expected_files: [packages/core/src/store/retention.ts]
+- id: q04
+  kind: lookup
+  question: How many fix records are kept before older ones are dropped?
+  expected_files: [packages/core/src/store/jsonStore.ts]
+- id: q05
+  kind: lookup
+  question: What is the size of the ring buffer that holds dev server log lines?
+  expected_files: [packages/core/src/collectors/serverLogs.ts]
+- id: q06
+  kind: lookup
+  question: What is the minimum Node version the doctor command checks for?
+  expected_files: [packages/mcp-server/src/setup/doctor.ts]
+- id: q07
+  kind: lookup
+  question: Which MCP clients does the setup command know how to configure?
+  expected_files: [packages/mcp-server/src/setup/clients.ts]
+- id: q08
+  kind: where
+  question: Where is the dashboard session token generated and compared in constant time?
+  expected_files: [packages/mcp-server/src/dashboard/security.ts]
+- id: q09
+  kind: where
+  question: Where does the dashboard read the session token from the URL fragment?
+  expected_files: [apps/dashboard/src/lib/token.ts]
+- id: q10
+  kind: where
+  question: Where are secrets masked before they reach logs, the store or MCP output?
+  expected_files: [packages/shared/src/redact.ts]
+- id: q11
+  kind: where
+  question: Where is a rename retried when Windows reports a file lock error?
+  expected_files: [packages/core/src/files/rename.ts]
+- id: q12
+  kind: where
+  question: Where is a V8 stack trace parsed into frames?
+  expected_files: [packages/core/src/issues/stack.ts]
+- id: q13
+  kind: where
+  question: Where is a unified diff turned into numbered lines for the dashboard?
+  expected_files: [apps/dashboard/src/lib/diff.ts]
+- id: q14
+  kind: where
+  question: Where are keyboard shortcuts such as Ctrl+K and j/k handled?
+  expected_files: [apps/dashboard/src/hooks/useShortcuts.ts]
+- id: q15
+  kind: where
+  question: Where does the dashboard reconnect to the live event stream with a growing delay?
+  expected_files: [apps/dashboard/src/hooks/useLiveEvents.ts]
+- id: q16
+  kind: where
+  question: Where is a URL opened in the default browser without going through a shell?
+  expected_files: [packages/mcp-server/src/openBrowser.ts]
+- id: q17
+  kind: where
+  question: Where is the check that a path is inside the project root?
+  expected_files: [packages/core/src/files/paths.ts]
+- id: q18
+  kind: where
+  question: Where are text edits applied while keeping the file's line endings?
+  expected_files: [packages/core/src/fixer/edits.ts]
+- id: q19
+  kind: concept
+  question: How does the scanner decide which cookies look like session cookies?
+  expected_files: [packages/core/src/scanners/headers.ts]
+- id: q20
+  kind: concept
+  question: How are tool results that contain text from the user's app marked as untrusted?
+  expected_files: [packages/mcp-server/src/compact.ts, packages/mcp-server/src/untrusted.ts]
+- id: q21
+  kind: concept
+  question: How does the tool stop retrying a fix for the same issue after it failed twice?
+  expected_files: [packages/core/src/fixer/history.ts]
+- id: q22
+  kind: concept
+  question: How does the tool find out whether a dev server is listening on localhost?
+  expected_files: [packages/core/src/browser/reach.ts]
+- id: q23
+  kind: concept
+  question: How does the dependency scanner pick a package manager and report audit severity?
+  expected_files: [packages/core/src/scanners/dependencies.ts]
+- id: q24
+  kind: concept
+  question: How is a slow step cut off with a timeout error?
+  expected_files: [packages/core/src/timeout.ts]
+- id: q25
+  kind: concept
+  question: How are command output size and run time limited when running an external program?
+  expected_files: [packages/core/src/scanners/runCommand.ts]
