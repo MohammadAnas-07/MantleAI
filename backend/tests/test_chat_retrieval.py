@@ -217,3 +217,26 @@ async def test_unexpected_retrieval_error_still_answers(
     events = await send(session, world, conv, "where is the health check timeout set")
     assert events[1][0] == "warning" and events[1][1]["code"] == "retrieval_failed"
     assert events[-1][0] == "message_end"
+
+
+async def test_retrieve_for_context_turns_any_failure_into_a_warning(
+    session: AsyncSession, world: RagWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.modules.rag.service as rag_service
+    from app.modules.llm.service import UsageLinks
+
+    async def broken(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(rag_service, "_retrieve", broken)
+    outcome = await rag_service.retrieve_for_context(
+        session, world.gateway, world.user_id, world.project_id, "q",
+        UsageLinks(project_id=world.project_id),
+    )  # fmt: skip
+    assert outcome.blocks == []
+    assert outcome.warning == {
+        "code": "retrieval_failed",
+        "message": "Project code was not used: retrieval failed.",
+        "details": {},
+    }
+    assert (await session.execute(select(1))).scalar_one() == 1  # session still usable
