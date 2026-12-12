@@ -84,4 +84,55 @@ action, and each call is logged in the usage table like any other.
 
 ## Results
 
-None yet. A real run has not been made.
+Both runs: 2026-12-12, project fixitbro, target repository commit
+`d4850e48cac6cd5fe1edcda9361317207f5b6dca`, Mantle commit
+`3e5561dfab65c6f24b57db8fce960dfae850bcf9`, embedding model `gemini/gemini-embedding-001`,
+1370 segments in the index, k = 5. Numbers are copied from the report files in
+`docs/eval-reports/`.
+
+| | Original (`...-original.md`) | Paraphrased (`...-paraphrased.md`) |
+| --- | --- | --- |
+| Valid questions scored | 24 of 25 | 15 of 15 |
+| recall@1 | 0.417 | 0.133 |
+| recall@5 | 0.750 | 0.467 |
+| recall@10 | 0.917 | 0.733 |
+| MRR (cutoff 10) | 0.571 | 0.301 |
+| p50 database search time | 193 ms | 176 ms |
+| p50 embedding call time | 588 ms | 708 ms |
+
+INVALID in the original run: q10 (`packages/shared/src/redact.ts`), skipped by the indexing
+rules: possible secret. It is not in the score. The paraphrased set has no INVALID question.
+
+### Original wording against paraphrase
+
+The paraphrased file rewrites 15 of the 25 original questions: q01-q06, q11, q12, q14, q15,
+q18, q21, q22, q24, q25 (matched by expected file; p02 and p03 both map to the two questions
+for `retention.ts`, q02 and q03). Looking only at those 15:
+
+- recall@5 in the original wording: 11 of 15 = 0.733 (misses q01, q02, q21, q22).
+- recall@5 in the paraphrased wording: 7 of 15 = 0.467.
+- Worse: 5 (p04, p05, p07, p10, p14). Better: 1 (p02). Same: 9 (p01, p12, p13 missed in both;
+  p03, p06, p08, p09, p11, p15 hit in both).
+
+With 15 questions, one question is 6.7 points. N is small and the difference is not strong
+evidence. It fits the idea that the questions in the original wording shared words with the code,
+but it does not prove it.
+
+### What ranks above the expected file
+
+Counting misses at k = 5 that have a test file (`*.test.ts`, `*.integration.test.ts`) or a docs
+file (`docs/*.md`) among the listed top 3 files:
+
+- Original: 6 of 6 misses (q01, q02, q17, q19, q21, q22).
+- Paraphrased: 8 of 8 misses (p01, p04, p05, p07, p10, p12, p13, p14).
+
+Test and docs files often rank above the source file. A test file of the expected file itself
+(for example `rename.test.ts` for `rename.ts`, or `retention.test.ts` for `retention.ts`) counts
+as a miss, so the recall here is strict: a person who got that test file would probably find the
+source. Only the top 3 files of each miss are listed, so this is not a count over all returned
+files.
+
+### Limits of these results
+
+Author-made questions, one project, small N (24 and 15), and ranks are counted on merged blocks
+(touching segments of one file are merged before ranking). Nothing was tuned to these results.

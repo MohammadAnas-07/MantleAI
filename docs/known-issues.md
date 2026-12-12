@@ -15,9 +15,8 @@ safety list is in the README under "Before you run it".
   login and accounts are added.
 - There is no real-use evaluation yet: the 2-week trial in `docs/prd.md` hasn't started.
 - Planner and Reviewer output has been checked on one sample only, so its quality is not proven.
-- The larger retrieval evaluation has no result yet. The method, script and a 25-question draft
-  set are ready (`docs/evaluation.md`); the index is partly built (the Gemini daily limit stopped
-  it) and the run waits for it to finish.
+- Test and docs files can rank above source files in code search (`docs/evaluation.md`, Results).
+  Only 24 and 15 author-made questions on one project back this up.
 - The switch demo scored 5 of 5 decision questions after a switch between two Gemini models, in
   two runs on 2026-11-18, with no saved result file.
 - The teaching layer (teaching notes and the concepts list) and the model-written project summary
