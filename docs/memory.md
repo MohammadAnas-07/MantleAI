@@ -52,12 +52,12 @@ valid but no credit; no Anthropic or Voyage key. Demo target 2026-12-17. Updated
 - Click eval (25 questions): run 1 stopped at 926/1,429 segments (Gemini daily limit); resume.
 - `feat/retrieval-eval` (2026-12-11): `scripts/eval_retrieval.py --project <id> --questions ...`
   scores the app's `rag.search` (recall@1/5/10, MRR, p50 times, report file); 25 draft questions
-  in `docs/eval-questions-fixitbro.yaml`; method in `docs/evaluation.md`. Real run pending on
-  the finished index; no result recorded yet.
-- `docs/eval-paraphrased-questions` (2026-12-11): 15 paraphrased questions (p01-p15) in
-  `docs/eval-questions-fixitbro-paraphrased.yaml`, same expected files as 15 of the originals;
-  run the script once per file and compare recall. No run made, no result recorded yet.
-
+  in `docs/eval-questions-fixitbro.yaml`; method in `docs/evaluation.md`. Results in
+  the `docs/eval-results` entry below.
+- `docs/eval-results` (2026-12-12): first retrieval runs recorded in `docs/evaluation.md`
+  (reports in `docs/eval-reports/`). Original set recall@5 0.750 (24 valid); paraphrased set 0.467
+  (15 valid); on the same 15 questions 0.733 vs 0.467 (5 worse, 1 better, 9 same). All 14 misses
+  list a test or docs file in the top 3. Small N, author-made, one project. No search code changed.
 ## Next
 
 The developer decides. Candidates: more real plan runs on a lite Gemini model, then the Phase 4
